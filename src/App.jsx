@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminButton from './components/AdminButton.jsx';
+import AdminEditor from './components/AdminEditor.jsx';
 import EditableText from './components/EditableText.jsx';
 import Modal from './components/Modal.jsx';
 import HeroSection from './sections/HeroSection.jsx';
@@ -7,21 +8,26 @@ import AboutSection from './sections/AboutSection.jsx';
 import PortfolioHub from './sections/PortfolioHub.jsx';
 import { DEFAULT_DATA } from './data.js';
 import {
-  ADMIN_FALLBACK_PASSWORD,
-  ADMIN_PASSWORD_HASH,
   COLLECTIONS,
   TABS,
 } from './lib/constants.js';
 import {
   clone,
+  createPortfolioReview,
+  deleteAllPortfolioReviews,
+  deletePortfolioReview,
   imageError,
+  initializePortfolio,
   itemSubtitle,
   itemTitle,
   loadPortfolio,
   makeNewItem,
   mergeDefaults,
   savePortfolio,
+  updatePortfolioReview,
+  uploadInlinePortfolioAssets,
 } from './lib/storage.js';
+import { supabase } from './lib/supabase.js';
 
 function App() {
   const [data, setData] = useState(() => clone(DEFAULT_DATA));
@@ -32,7 +38,10 @@ function App() {
   const [detail, setDetail] = useState(null);
   const [editor, setEditor] = useState(null);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState('signin');
+  const [authBusy, setAuthBusy] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
@@ -69,16 +78,46 @@ function App() {
   }, [notify]);
 
   useEffect(() => {
-    if (!loaded) return undefined;
+    let active = true;
+    supabase.auth.getSession()
+      .then(async ({ data: sessionData, error }) => {
+        if (error) throw error;
+        if (!sessionData.session) return;
+        const { data: isAdmin, error: roleError } = await supabase.rpc('is_portfolio_admin');
+        if (roleError) throw roleError;
+        if (!isAdmin) {
+          await supabase.auth.signOut();
+          if (active) notify('Akun ini tidak memiliki akses admin.', true);
+          return;
+        }
+        if (active) setAdmin(true);
+      })
+      .catch((error) => {
+        console.error('Gagal memeriksa sesi admin Supabase:', error);
+        if (active) notify('Sesi admin tidak dapat diverifikasi.', true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [notify]);
+
+  useEffect(() => {
+    if (!loaded || !admin) return undefined;
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      savePortfolio(data).catch((error) => {
-        console.error('Gagal menyimpan data portofolio:', error);
-        notify('Data gagal disimpan. Coba ekspor JSON sebagai cadangan.', true);
-      });
+      savePortfolio(data)
+        .then((saved) => {
+          if (JSON.stringify(saved) !== JSON.stringify(data)) {
+            setData((current) => (current === data ? saved : current));
+          }
+        })
+        .catch((error) => {
+          console.error('Gagal menyimpan data portofolio:', error);
+          notify('Data gagal disimpan ke Supabase. Coba lagi atau ekspor JSON sebagai cadangan.', true);
+        });
     }, 250);
     return () => window.clearTimeout(saveTimer.current);
-  }, [data, loaded, notify]);
+  }, [admin, data, loaded, notify]);
 
   useEffect(() => {
     document.body.classList.toggle('admin-active', admin);
@@ -113,38 +152,57 @@ function App() {
     window.location.hash = tab;
   };
 
-  const verifyPassword = async (value) => {
-    const clean = value.trim();
-    if (window.crypto?.subtle) {
-      try {
-        const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(clean));
-        const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-        if (hash === ADMIN_PASSWORD_HASH) return true;
-      } catch {
-        return clean === ADMIN_FALLBACK_PASSWORD;
-      }
-    }
-    return clean === ADMIN_FALLBACK_PASSWORD;
-  };
-
   const submitLogin = async (event) => {
     event.preventDefault();
-    if (await verifyPassword(password)) {
+    setAuthBusy(true);
+    setLoginError('');
+    try {
+      const email = loginEmail.trim().toLowerCase();
+      if (!loaded) throw new Error('Data portofolio masih dimuat. Coba lagi sebentar.');
+      const result = authMode === 'signup'
+        ? await supabase.auth.signUp({ email, password })
+        : await supabase.auth.signInWithPassword({ email, password });
+      if (result.error) throw result.error;
+      if (authMode === 'signup' && !result.data.session) {
+        setAuthMode('signin');
+        setPassword('');
+        setLoginError('Akun dibuat. Verifikasi email dari Supabase, lalu masuk dengan email dan password tersebut.');
+        return;
+      }
+
+      const { data: isAdmin, error: roleError } = await supabase.rpc('is_portfolio_admin');
+      if (roleError) throw roleError;
+      if (!isAdmin) {
+        await supabase.auth.signOut();
+        throw new Error('Email ini belum terverifikasi sebagai admin. Gunakan email yang diundang, lalu verifikasi emailnya.');
+      }
+
+      setData(await initializePortfolio(data));
       setAdmin(true);
       setLoginOpen(false);
       setPassword('');
       setLoginError('');
-      notify('Admin Mode aktif');
-    } else {
-      setLoginError('Password tidak sesuai.');
+      notify('Admin Mode aktif · tersambung ke Supabase');
+    } catch (error) {
+      console.error('Gagal masuk ke Supabase Auth:', error);
+      setLoginError(error.message || 'Login Supabase gagal.');
+    } finally {
+      setAuthBusy(false);
     }
   };
 
-  const toggleAdmin = () => {
+  const toggleAdmin = async () => {
     if (admin) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error('Gagal keluar dari Supabase Auth:', error);
+        notify('Gagal keluar dari akun admin.', true);
+        return;
+      }
       setAdmin(false);
       notify('Keluar dari Admin Mode');
     } else {
+      setAuthMode('signin');
       setLoginOpen(true);
     }
   };
@@ -157,20 +215,24 @@ function App() {
   };
 
   const openJsonEditor = (title, value, onSave) => {
-    setEditor({ title, value: JSON.stringify(value, null, 2), onSave });
+    setEditor({ type: 'json', title, value: JSON.stringify(value, null, 2), onSave });
   };
 
   const openEntryEditor = (collection, item = null) => {
     const isNew = item === null;
     const value = item || makeNewItem(collection);
-    openJsonEditor(
-      `${isNew ? 'Tambah' : 'Edit'} ${COLLECTIONS[collection].title}`,
-      value,
-      (parsed) => {
+    setEditor({
+      type: collection === 'achievements' ? 'achievement' : 'json',
+      title: `${isNew ? 'Tambah' : 'Edit'} ${COLLECTIONS[collection].title}`,
+      value: collection === 'achievements' ? { ...value } : JSON.stringify(value, null, 2),
+      onSave: async (parsed) => {
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error('Data harus berupa object JSON.');
+          throw new Error('Data pencapaian tidak valid.');
         }
-        const safeItem = { ...parsed, id: parsed.id || `${collection}_${Date.now()}` };
+        let safeItem = { ...parsed, id: parsed.id || `${collection}_${Date.now()}` };
+        if (collection === 'reviews' && parsed.source === 'supabase') {
+          safeItem = await updatePortfolioReview(parsed);
+        }
         updateCollection(collection, (items) => {
           if (isNew) return [...items, safeItem];
           return items.map((entry) => (entry.id === item.id ? safeItem : entry));
@@ -178,24 +240,38 @@ function App() {
         setEditor(null);
         notify('Perubahan tersimpan');
       },
-    );
+    });
   };
 
-  const deleteEntry = (collection, item) => {
+  const deleteEntry = async (collection, item) => {
     if (!window.confirm(`Hapus "${itemTitle(item, collection)}"?`)) return;
-    updateCollection(collection, (items) => items.filter((entry) => entry.id !== item.id));
-    notify('Item berhasil dihapus');
+    try {
+      if (collection === 'reviews' && item.source === 'supabase') {
+        await deletePortfolioReview(item.id);
+      }
+      updateCollection(collection, (items) => items.filter((entry) => entry.id !== item.id));
+      notify('Item berhasil dihapus');
+    } catch (error) {
+      console.error('Gagal menghapus item portofolio:', error);
+      notify('Item gagal dihapus dari Supabase.', true);
+    }
   };
 
   const openDetail = (collection, item) => setDetail({ collection, item });
 
-  const openHeroEditor = () => openJsonEditor('Pengaturan Hero', data.hero, (value) => {
-    if (!value || typeof value !== 'object' || typeof value.bannerUrl !== 'string' || typeof value.portraitUrl !== 'string') {
-      throw new Error('Hero harus memiliki bannerUrl dan portraitUrl berupa teks.');
-    }
-    setData((current) => ({ ...current, hero: { ...current.hero, ...value } }));
-    setEditor(null);
-    notify('Pengaturan hero tersimpan');
+  const openHeroEditor = () => setEditor({
+    type: 'hero',
+    title: 'Edit Hero Media',
+    value: { ...data.hero, cvUrl: data.cvUrl },
+    onSave: (value) => {
+      if (!value || typeof value.bannerUrl !== 'string' || typeof value.portraitUrl !== 'string' || typeof value.cvUrl !== 'string') {
+        throw new Error('Banner, foto profil, dan CV harus berupa URL atau file yang valid.');
+      }
+      const { cvUrl, ...hero } = value;
+      setData((current) => ({ ...current, hero: { ...current.hero, ...hero }, cvUrl }));
+      setEditor(null);
+      notify('Hero media dan CV tersimpan');
+    },
   });
 
   const openTextsEditor = () => openJsonEditor('Edit teks hero', data.texts, (value) => {
@@ -219,11 +295,16 @@ function App() {
     notify('Keahlian diperbarui');
   });
 
-  const openCvEditor = () => openJsonEditor('Ubah tautan CV', { cvUrl: data.cvUrl }, (value) => {
-    if (typeof value.cvUrl !== 'string') throw new Error('cvUrl harus berupa teks.');
-    setData((current) => ({ ...current, cvUrl: value.cvUrl }));
-    setEditor(null);
-    notify('Tautan CV diperbarui');
+  const openCvEditor = () => setEditor({
+    type: 'cv',
+    title: 'Ubah CV',
+    value: { cvUrl: data.cvUrl },
+    onSave: (value) => {
+      if (typeof value.cvUrl !== 'string') throw new Error('CV harus berupa URL atau file PDF.');
+      setData((current) => ({ ...current, cvUrl: value.cvUrl }));
+      setEditor(null);
+      notify('CV diperbarui');
+    },
   });
 
   const updateStat = (index, field, value) => {
@@ -235,12 +316,33 @@ function App() {
     }));
   };
 
-  const saveEditor = (event) => {
+  const saveEditor = async (event, value) => {
     event.preventDefault();
     try {
-      editor.onSave(JSON.parse(editor.value));
+      const parsed = editor.type === 'json' ? JSON.parse(value) : value;
+      await editor.onSave(await uploadInlinePortfolioAssets(parsed));
     } catch (error) {
       notify(error instanceof SyntaxError ? 'Format JSON tidak valid.' : error.message, true);
+    }
+  };
+
+  const submitReview = async (review) => {
+    const saved = await createPortfolioReview(review);
+    setData((current) => ({
+      ...current,
+      reviews: [saved, ...(current.reviews || []).filter((item) => item.id !== saved.id)],
+    }));
+  };
+
+  const toggleReview = async (review) => {
+    try {
+      const saved = review.source === 'supabase'
+        ? await updatePortfolioReview({ ...review, hidden: !review.hidden })
+        : { ...review, hidden: !review.hidden };
+      updateCollection('reviews', (items) => items.map((item) => (item.id === review.id ? saved : item)));
+    } catch (error) {
+      console.error('Gagal memperbarui ulasan:', error);
+      notify('Status ulasan gagal disimpan.', true);
     }
   };
 
@@ -263,7 +365,7 @@ function App() {
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error('File JSON harus berisi object data portofolio.');
       }
-      setData(mergeDefaults(parsed));
+      setData(await uploadInlinePortfolioAssets(mergeDefaults(parsed)));
       notify('Backup berhasil diimpor');
     } catch (error) {
       notify(`Gagal mengimpor backup: ${error.message}`, true);
@@ -272,10 +374,16 @@ function App() {
     }
   };
 
-  const resetData = () => {
+  const resetData = async () => {
     if (!window.confirm('Kembalikan seluruh data portofolio ke pengaturan awal?')) return;
-    setData(clone(DEFAULT_DATA));
-    notify('Data awal berhasil dipulihkan');
+    try {
+      await deleteAllPortfolioReviews();
+      setData(clone(DEFAULT_DATA));
+      notify('Data awal berhasil dipulihkan');
+    } catch (error) {
+      console.error('Gagal mereset data portofolio:', error);
+      notify('Data gagal direset di Supabase.', true);
+    }
   };
 
   return (
@@ -334,8 +442,9 @@ function App() {
           onSelectProjectTab={changeProjectTab}
           onUpdateText={updateText}
           onEditCv={openCvEditor}
-          updateCollection={updateCollection}
           notify={notify}
+          onSubmitReview={submitReview}
+          onToggleReview={toggleReview}
           onAddEntry={openEntryEditor}
           onEditEntry={openEntryEditor}
           onDeleteEntry={deleteEntry}
@@ -366,30 +475,27 @@ function App() {
       {loginOpen && (
         <Modal title="Akses Admin" onClose={() => setLoginOpen(false)}>
           <form onSubmit={submitLogin} className="space-y-4">
-            <p className="text-xs text-[#A1A1AA]">Masukkan kredensial untuk mengaktifkan mode pengelolaan portofolio.</p>
-            <input autoFocus type="password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Masukkan password admin" autoComplete="current-password" className="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-line text-sm text-white" />
+            <p className="text-xs text-[#A1A1AA]">
+              {authMode === 'signup'
+                ? 'Buat akun dengan email yang sudah diundang sebagai admin.'
+                : 'Masuk menggunakan akun admin Supabase.'}
+            </p>
+            <input autoFocus type="email" required value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="Email admin" autoComplete="email" className="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-line text-sm text-white" />
+            <input type="password" required minLength="6" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} className="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-line text-sm text-white" />
             {loginError && <p role="alert" className="text-sm text-red-400">{loginError}</p>}
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-emeraldLux-500 text-obsidian font-bold text-sm">Masuk Admin Mode</button>
+            <button type="submit" disabled={authBusy} className="w-full py-2.5 rounded-xl bg-emeraldLux-500 text-obsidian font-bold text-sm disabled:opacity-60">
+              {authBusy ? 'Memproses...' : authMode === 'signup' ? 'Buat Akun Admin' : 'Masuk Admin Mode'}
+            </button>
+            <button type="button" disabled={authBusy} onClick={() => { setAuthMode(authMode === 'signup' ? 'signin' : 'signup'); setLoginError(''); }} className="w-full text-xs text-emeraldLux-400">
+              {authMode === 'signup' ? 'Sudah punya akun? Masuk' : 'Akun Supabase belum ada? Buat akun'}
+            </button>
           </form>
         </Modal>
       )}
 
       {editor && (
         <Modal title={editor.title} onClose={() => setEditor(null)} wide>
-          <form onSubmit={saveEditor} className="space-y-3">
-            <p className="text-xs text-[#A1A1AA]">Ubah data sebagai JSON. Properti photos/clips dapat diisi sebagai array URL dan objek.</p>
-            <textarea
-              value={editor.value}
-              onChange={(event) => setEditor({ ...editor, value: event.target.value })}
-              rows="16"
-              spellCheck="false"
-              className="w-full px-4 py-3 rounded-xl bg-obsidian border border-line text-xs sm:text-sm text-white font-mono"
-            />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditor(null)} className="px-4 py-2 rounded-xl border border-line text-white text-sm">Batal</button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-emeraldLux-500 text-obsidian font-bold text-sm">Simpan</button>
-            </div>
-          </form>
+          <AdminEditor editor={editor} onSave={saveEditor} onClose={() => setEditor(null)} />
         </Modal>
       )}
 

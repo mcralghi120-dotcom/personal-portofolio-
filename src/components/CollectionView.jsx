@@ -69,7 +69,7 @@ export default function CollectionView({
                   )}
                   {admin && (
                     <div className="flex gap-2 mt-4" onClick={(event) => event.stopPropagation()}>
-                      <AdminButton onClick={() => onEdit(collection, item)}>Edit JSON</AdminButton>
+                      <AdminButton onClick={() => onEdit(collection, item)}>{collection === 'achievements' ? 'Edit item' : 'Edit JSON'}</AdminButton>
                       <AdminButton danger onClick={() => onDelete(collection, item)}>Hapus</AdminButton>
                     </div>
                   )}

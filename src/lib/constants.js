@@ -21,8 +21,3 @@ export const COLLECTIONS = {
   wishlists: { title: 'Wishlist', label: 'name' },
   reviews: { title: 'Ulasan', label: 'name' },
 };
-
-export const ADMIN_PASSWORD_HASH = 'c86a5e44d5f5b9f58f48c014b518c279a12df65f30185f304f7a232d18c47147';
-
-// Fallback hanya dipakai saat crypto.subtle tidak tersedia (mis. konteks http).
-export const ADMIN_FALLBACK_PASSWORD = ['al', 'ghi', '20', '26'].join('');

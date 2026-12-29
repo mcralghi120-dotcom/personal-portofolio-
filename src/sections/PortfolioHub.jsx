@@ -22,8 +22,9 @@ export default function PortfolioHub({
   onSelectProjectTab,
   onUpdateText,
   onEditCv,
-  updateCollection,
   notify,
+  onSubmitReview,
+  onToggleReview,
   onAddEntry,
   onEditEntry,
   onDeleteEntry,
@@ -97,8 +98,9 @@ export default function PortfolioHub({
       <ReviewsPanel
         admin={admin}
         reviews={data.reviews || []}
-        updateCollection={updateCollection}
         notify={notify}
+        onSubmitReview={onSubmitReview}
+        onToggleReview={onToggleReview}
         onEditEntry={onEditEntry}
         onDeleteEntry={onDeleteEntry}
       />

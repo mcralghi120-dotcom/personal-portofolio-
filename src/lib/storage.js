@@ -1,10 +1,21 @@
 import { DEFAULT_DATA } from '../data.js';
 import { COLLECTIONS } from './constants.js';
+import { supabase } from './supabase.js';
 
 const DB_NAME = 'BangAlghiPortfolioDB';
 const STORE_NAME = 'portfolioState';
 const STATE_KEY = 'main';
+const PORTFOLIO_STATE_ID = 'main';
 const LS_FALLBACK_KEY = 'bangalghi_portfolio_v3_fallback';
+const MEDIA_BUCKET = 'Portofolio-media';
+const MEDIA_EXTENSIONS = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+  'application/pdf': 'pdf',
+};
 
 export function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -39,7 +50,7 @@ function openDatabase() {
   });
 }
 
-export async function loadPortfolio() {
+async function loadLegacyPortfolio() {
   try {
     const database = await openDatabase();
     const saved = await new Promise((resolve, reject) => {
@@ -56,25 +67,153 @@ export async function loadPortfolio() {
   return clone(DEFAULT_DATA);
 }
 
-export async function savePortfolio(data) {
-  try {
-    const database = await openDatabase();
-    await new Promise((resolve, reject) => {
-      const transaction = database.transaction(STORE_NAME, 'readwrite');
-      transaction.objectStore(STORE_NAME).put(data, STATE_KEY);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error || new Error('Penyimpanan dibatalkan'));
-    });
-  } catch (indexedDbError) {
-    try {
-      window.localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
-    } catch (storageError) {
-      throw new Error('Gagal menyimpan data ke IndexedDB maupun localStorage', {
-        cause: storageError || indexedDbError,
-      });
-    }
+function mapReview(row) {
+  return {
+    id: row.id,
+    name: row.reviewer_name,
+    role: row.role_label || '',
+    rating: row.rating,
+    message: row.comment,
+    date: new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(row.created_at)),
+    hidden: row.hidden,
+    source: 'supabase',
+  };
+}
+
+export async function loadPortfolio() {
+  const [{ data: state, error: stateError }, { data: reviewRows, error: reviewError }] = await Promise.all([
+    supabase.from('portfolio_state').select('data').eq('id', PORTFOLIO_STATE_ID).maybeSingle(),
+    supabase.from('portfolio_reviews').select('*').order('created_at', { ascending: false }),
+  ]);
+  if (stateError) throw stateError;
+  if (reviewError) throw reviewError;
+
+  const portfolio = state ? mergeDefaults(state.data) : await loadLegacyPortfolio();
+  const remoteReviews = (reviewRows || []).map(mapReview);
+  if (remoteReviews.length) {
+    const remoteIds = new Set(remoteReviews.map((review) => review.id));
+    portfolio.reviews = [
+      ...remoteReviews,
+      ...(portfolio.reviews || []).filter((review) => !remoteIds.has(review.id)),
+    ];
   }
+  return portfolio;
+}
+
+async function uploadInlineAssets(value, uploadedPaths) {
+  if (typeof value === 'string') {
+    const match = value.match(/^data:([^;,]+);base64,/i);
+    if (!match) return value;
+    const contentType = match[1].toLowerCase();
+    const extension = MEDIA_EXTENSIONS[contentType];
+    if (!extension) {
+      throw new Error(`Tipe media ${contentType} tidak didukung untuk upload.`);
+    }
+
+    const blob = await (await fetch(value)).blob();
+    const fileName = globalThis.crypto?.randomUUID
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const path = `portfolio/${new Date().toISOString().slice(0, 10)}/${fileName}.${extension}`;
+    const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, blob, {
+      contentType,
+      cacheControl: '31536000',
+      upsert: false,
+    });
+    if (error) throw error;
+    uploadedPaths.push(path);
+    return supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+
+  if (Array.isArray(value)) {
+    return Promise.all(value.map((item) => uploadInlineAssets(item, uploadedPaths)));
+  }
+  if (value && typeof value === 'object') {
+    const entries = await Promise.all(
+      Object.entries(value).map(async ([key, item]) => [key, await uploadInlineAssets(item, uploadedPaths)]),
+    );
+    return Object.fromEntries(entries);
+  }
+  return value;
+}
+
+export async function uploadInlinePortfolioAssets(value) {
+  return uploadInlineAssets(value, []);
+}
+
+export async function initializePortfolio(data) {
+  const normalized = await uploadInlinePortfolioAssets(data);
+  const { error } = await supabase.from('portfolio_state').upsert(
+    { id: PORTFOLIO_STATE_ID, data: normalized },
+    { onConflict: 'id', ignoreDuplicates: true },
+  );
+  if (error) throw error;
+  return loadPortfolio();
+}
+
+export async function savePortfolio(data) {
+  const uploadedPaths = [];
+  try {
+    const normalized = await uploadInlineAssets(data, uploadedPaths);
+    const { error } = await supabase.from('portfolio_state').upsert(
+      {
+        id: PORTFOLIO_STATE_ID,
+        data: normalized,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' },
+    );
+    if (error) throw error;
+    return normalized;
+  } catch (error) {
+    if (uploadedPaths.length) {
+      const { error: cleanupError } = await supabase.storage.from(MEDIA_BUCKET).remove(uploadedPaths);
+      if (cleanupError) console.error('Gagal membersihkan upload media yang tidak tersimpan:', cleanupError);
+    }
+    throw error;
+  }
+}
+
+export async function createPortfolioReview(review) {
+  const { data, error } = await supabase
+    .from('portfolio_reviews')
+    .insert({
+      reviewer_name: review.name.trim(),
+      role_label: review.role.trim(),
+      rating: Number(review.rating),
+      comment: review.message.trim(),
+    })
+    .select('*')
+    .single();
+  if (error) throw error;
+  return mapReview(data);
+}
+
+export async function updatePortfolioReview(review) {
+  const { data, error } = await supabase
+    .from('portfolio_reviews')
+    .update({
+      reviewer_name: review.name.trim(),
+      role_label: review.role.trim(),
+      rating: Number(review.rating),
+      comment: review.message.trim(),
+      hidden: Boolean(review.hidden),
+    })
+    .eq('id', review.id)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return mapReview(data);
+}
+
+export async function deletePortfolioReview(id) {
+  const { error } = await supabase.from('portfolio_reviews').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteAllPortfolioReviews() {
+  const { error } = await supabase.from('portfolio_reviews').delete().not('id', 'is', null);
+  if (error) throw error;
 }
 
 export function imagePlaceholder(label = 'BangAlghi') {
