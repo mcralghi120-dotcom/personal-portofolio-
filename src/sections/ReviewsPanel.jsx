@@ -27,10 +27,15 @@ export default function ReviewsPanel({ admin, reviews, notify, onSubmitReview, o
 
   useEffect(() => {
     const mobileQuery = window.matchMedia('(max-width: 639px)');
-    const updateReviewsPerPage = () => setReviewsPerPage(mobileQuery.matches ? 3 : 1);
+    const desktopQuery = window.matchMedia('(min-width: 1024px)');
+    const updateReviewsPerPage = () => setReviewsPerPage(mobileQuery.matches ? 1 : desktopQuery.matches ? 3 : 2);
     updateReviewsPerPage();
     mobileQuery.addEventListener('change', updateReviewsPerPage);
-    return () => mobileQuery.removeEventListener('change', updateReviewsPerPage);
+    desktopQuery.addEventListener('change', updateReviewsPerPage);
+    return () => {
+      mobileQuery.removeEventListener('change', updateReviewsPerPage);
+      desktopQuery.removeEventListener('change', updateReviewsPerPage);
+    };
   }, []);
 
   useEffect(() => {
@@ -99,12 +104,12 @@ export default function ReviewsPanel({ admin, reviews, notify, onSubmitReview, o
       >
         {visibleReviews.length === 0 && <p className="w-full rounded-2xl border border-line bg-card p-4 text-sm text-[#A1A1AA]">Belum ada ulasan.</p>}
         {reviewPages.map((page, pageIndex) => (
-          <div key={page[0].id} role="group" aria-roledescription="slide" aria-label={`Ulasan ${pageIndex * reviewsPerPage + 1}–${pageIndex * reviewsPerPage + page.length}`} className={`flex w-full flex-none snap-start gap-3 sm:gap-4 ${reviewsPerPage === 1 ? 'justify-center' : ''}`}>
+          <div key={page[0].id} role="group" aria-roledescription="slide" aria-label={`Ulasan ${pageIndex * reviewsPerPage + 1}–${pageIndex * reviewsPerPage + page.length}`} className="flex w-full flex-none snap-start gap-4">
             {page.map((review) => (
               <article
                 key={review.id}
-                style={reviewsPerPage === 1 ? undefined : { flex: '0 0 calc((100% - 1.5rem) / 3)' }}
-                className={`review-slide lux-card min-w-0 rounded-2xl ${reviewsPerPage === 1 ? 'w-[min(88vw,24rem)] p-4' : 'p-2'}`}
+                style={{ flex: `0 0 calc((100% - ${(reviewsPerPage - 1)}rem) / ${reviewsPerPage})` }}
+                className="review-slide lux-card min-w-0 rounded-2xl p-4"
               >
                 <div className="review-card-header flex justify-between gap-3">
                   <div className="min-w-0">

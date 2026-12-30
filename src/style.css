@@ -96,44 +96,29 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+  .collection-carousel-card {
+    flex: 0 0 88%;
+  }
+
+  .creative-video-carousel-card {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+
+  @media (min-width: 640px) {
+    .collection-carousel-card {
+      flex-basis: calc((100% - 1rem) / 2);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .collection-carousel-card {
+      flex-basis: calc((100% - 2rem) / 3);
+    }
+  }
+
   @media (max-width: 639px) {
-    .review-card-header { display: block; }
-    .review-card-name {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      font-size: 0.72rem;
-      line-height: 1.15;
-    }
-    .review-card-role {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      margin-top: 0.15rem;
-      font-size: 0.6rem;
-      line-height: 1.15;
-    }
-    .review-card-rating {
-      display: block;
-      margin-top: 0.3rem;
-      font-size: 0.62rem;
-      line-height: 1;
-    }
-    .review-card-message {
-      font-size: 0.625rem;
-      line-height: 1.35;
-    }
-    .review-card-date {
-      font-size: 0.55rem;
-      line-height: 1.2;
-    }
-    .review-admin-actions { gap: 0.25rem; }
-    .review-admin-actions > button {
-      padding: 0.2rem 0.35rem;
-      font-size: 0.58rem;
-    }
+    .review-slide { padding: 0.875rem; }
   }
 
   .portfolio-loading-screen {

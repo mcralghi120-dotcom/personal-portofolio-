@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import AdminButton from './AdminButton.jsx';
 import CreativeVideoPreview from './CreativeVideoPreview.jsx';
 import { COLLECTIONS } from '../lib/constants.js';
@@ -25,7 +26,6 @@ export default function CollectionView({
   collection,
   items,
   admin,
-  columns = 'md:grid-cols-2',
   onAdd,
   onEdit,
   onDelete,
@@ -33,32 +33,48 @@ export default function CollectionView({
   onOpen,
 }) {
   const isCreativeVideoCollection = collection === 'creativeVideos';
-  const gridClass = isCreativeVideoCollection
-    ? 'flex flex-wrap justify-center gap-3'
-    : collection === 'skills'
+  const isCarousel = collection !== 'skills' && collection !== 'profileLinks';
+  const carouselRef = useRef(null);
+  const gridClass = collection === 'skills'
     ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
     : collection === 'profileLinks'
       ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
-      : `grid grid-cols-1 ${columns} gap-4`;
+      : 'flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar pb-2';
+
+  const scrollCarousel = (direction) => {
+    const track = carouselRef.current;
+    const firstCard = track?.firstElementChild;
+    if (!track || !firstCard) return;
+    const gap = Number.parseFloat(window.getComputedStyle(track).columnGap) || 0;
+    track.scrollBy({ left: direction * (firstCard.getBoundingClientRect().width + gap), behavior: 'smooth' });
+  };
 
   return (
     <div className="space-y-4">
-      {admin && (
-        <div className="flex justify-end">
-          <AdminButton onClick={() => onAdd(collection)}>+ Tambah {COLLECTIONS[collection].title}</AdminButton>
+      {(admin || (isCarousel && items.length > 1)) && (
+        <div className="flex items-center justify-between gap-3">
+          {admin
+            ? <AdminButton onClick={() => onAdd(collection)}>+ Tambah {COLLECTIONS[collection].title}</AdminButton>
+            : <span />}
+          {isCarousel && items.length > 1 && (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => scrollCarousel(-1)} aria-label={`${COLLECTIONS[collection].title} sebelumnya`} className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-elevated text-white hover:border-emeraldLux-500">←</button>
+              <button type="button" onClick={() => scrollCarousel(1)} aria-label={`${COLLECTIONS[collection].title} berikutnya`} className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-elevated text-white hover:border-emeraldLux-500">→</button>
+            </div>
+          )}
         </div>
       )}
       {items.length === 0 ? (
         <div className="lux-card rounded-2xl p-8 text-center text-[#A1A1AA]">Belum ada data.</div>
       ) : (
-        <div className={gridClass}>
+        <div ref={isCarousel ? carouselRef : undefined} className={gridClass} role={isCarousel ? 'region' : undefined} aria-label={isCarousel ? `${COLLECTIONS[collection].title} - daftar` : undefined}>
           {items.map((item) => {
             const title = itemTitle(item, collection);
             const projectAspectRatio = isCreativeVideoCollection
               ? getMediaAspectRatio(item.videoUrl || item.url, item.aspectRatio)
               : '16 / 9';
             const [ratioWidth, ratioHeight] = projectAspectRatio.split('/').map(Number);
-            const projectCardMaxHeight = ratioWidth < ratioHeight ? 280 : 224;
+            const projectCardMaxHeight = ratioWidth < ratioHeight ? 360 : 240;
             const projectCardWidth = Math.round(projectCardMaxHeight * ratioWidth / ratioHeight);
             const photo = collection === 'skills' || collection === 'profileLinks'
               ? ''
@@ -76,7 +92,7 @@ export default function CollectionView({
                 {...(directProfileLink
                   ? { href: safeProfileUrl, target: '_blank', rel: 'noopener noreferrer' }
                   : { role: 'button', tabIndex: 0 })}
-                className={`lux-card rounded-2xl overflow-hidden group ${isCreativeVideoCollection ? 'relative flex-none bg-black' : ''}`}
+                className={`lux-card rounded-2xl overflow-hidden group ${isCarousel && !isCreativeVideoCollection ? 'collection-carousel-card snap-start' : ''} ${isCreativeVideoCollection ? 'creative-video-carousel-card snap-start relative bg-black' : ''}`}
                 style={isCreativeVideoCollection
                   ? { aspectRatio: projectAspectRatio, width: `min(100%, ${projectCardWidth}px)` }
                   : undefined}

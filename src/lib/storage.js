@@ -249,7 +249,15 @@ export function imageError(event, label) {
 }
 
 export function itemTitle(item, collection) {
-  return item.title || item.name || item.role || item.platform || item.school || item.institution || item.company || COLLECTIONS[collection].title;
+  const collectionTitleFields = {
+    works: ['role', 'company'],
+    sekolah: ['institution', 'school', 'degree'],
+    organisasi: ['role', 'company'],
+  };
+  const collectionTitle = (collectionTitleFields[collection] || [])
+    .map((field) => item[field])
+    .find(Boolean);
+  return collectionTitle || item.title || item.name || item.role || item.platform || item.school || item.institution || item.company || COLLECTIONS[collection].title;
 }
 
 export function itemSubtitle(item) {
@@ -270,16 +278,17 @@ export function itemSubtitle(item) {
 
 export function makeNewItem(collection) {
   const id = `${collection}_${Date.now()}`;
-  const base = { id, title: 'Item Baru', description: '', link: '', photos: [] };
+  const base = { id, description: '', link: '', photos: [] };
+  const titled = { ...base, title: 'Item Baru' };
   const examples = {
     profileLinks: { id, platform: 'Tautan Baru', handle: '', url: '', icon: 'link' },
-    films: { ...base, posterUrl: '', role: '', client: '', year: '', location: '', videoUrl: '', autoplay: true, aspectRatio: 'auto', attachments: [] },
-    creativeVideos: { ...base, client: '', year: '', videoUrl: '', autoplay: true, aspectRatio: 'auto', attachments: [] },
-    news: { ...base, date: '', location: '' },
+    films: { ...titled, posterUrl: '', role: '', client: '', year: '', location: '', videoUrl: '', autoplay: true, aspectRatio: 'auto', attachments: [] },
+    creativeVideos: { ...titled, client: '', year: '', videoUrl: '', autoplay: true, aspectRatio: 'auto', attachments: [] },
+    news: { ...titled, date: '', location: '' },
     works: { ...base, role: '', company: '', type: '', period: '', location: '' },
     sekolah: { ...base, institution: '', degree: '', period: '', location: '', activities: '' },
     organisasi: { ...base, role: '', company: '', period: '', location: '' },
-    achievements: { ...base, issuer: '', category: '', date: '', credentialId: '' },
+    achievements: { ...titled, issuer: '', category: '', date: '', credentialId: '' },
     skills: { id, name: '', category: 'Lainnya', level: 5, icon: '◆', iconUrl: '', notes: '' },
     wishlists: { id, name: 'Target Baru', category: '', status: 'Planned', progress: 0, notes: '', photos: [] },
     reviews: { id, name: '', role: '', rating: 5, message: '', date: new Date().toLocaleDateString('id-ID'), hidden: false },
