@@ -96,6 +96,48 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+  .portfolio-loading-screen {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: 1.5rem;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(42, 77, 62, 0.48), transparent 38%),
+      #0F2C23;
+    color: #D1FAE5;
+    text-align: center;
+    font-size: clamp(0.9rem, 3vw, 1.1rem);
+    letter-spacing: 0.025em;
+    animation: loadingFadeIn 0.5s ease-out both;
+  }
+
+  .loading-orbit {
+    width: 3rem;
+    height: 3rem;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(52, 211, 153, 0.32);
+    border-radius: 9999px;
+    animation: loadingOrbit 1.7s ease-in-out infinite;
+  }
+
+  .loading-orbit span {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 9999px;
+    background: #34D399;
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.75);
+  }
+
+  .portrait-shimmer {
+    background: linear-gradient(110deg, #0F2C23 20%, #2A4D3E 42%, #0F2C23 64%);
+    background-size: 220% 100%;
+    animation: portraitShimmer 1.5s ease-in-out infinite;
+  }
+
   /* Admin Mode Editable Highlight */
   body.admin-active [data-editable] {
     outline: 1px dashed rgba(16, 185, 129, 0.55);
@@ -120,4 +162,25 @@
 @keyframes modalIn {
   from { opacity: 0; transform: scale(0.96) translateY(8px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes portraitShimmer {
+  to { background-position-x: -220%; }
+}
+
+@keyframes loadingOrbit {
+  50% { transform: scale(1.08); opacity: 0.72; }
+}
+
+@keyframes loadingFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-loading-screen,
+  .loading-orbit,
+  .portrait-shimmer {
+    animation: none;
+  }
 }

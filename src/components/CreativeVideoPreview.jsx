@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { getEmbedUrl, getMediaAspectRatio, isDirectVideoUrl } from '../lib/media.js';
 
-export default function CreativeVideoPreview({ item }) {
+export default function CreativeVideoPreview({ item, compact = false }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const [muted, setMuted] = useState(true);
   const [isVisible, setIsVisible] = useState(false);
   const embedUrl = getEmbedUrl(item.videoUrl, { autoplay: true, muted: true });
   const aspectRatio = getMediaAspectRatio(item.videoUrl, item.aspectRatio);
+  const [ratioWidth, ratioHeight] = aspectRatio.split('/').map(Number);
+  const previewMaxHeight = ratioWidth < ratioHeight ? 280 : 224;
+  const previewMaxWidth = Math.round(previewMaxHeight * ratioWidth / ratioHeight);
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -38,7 +41,11 @@ export default function CreativeVideoPreview({ item }) {
 
   if (!item.videoUrl) return null;
   return (
-    <div ref={containerRef} className="relative overflow-hidden bg-black" style={{ aspectRatio }}>
+    <div
+      ref={containerRef}
+      className={compact ? 'absolute inset-0 overflow-hidden bg-black' : 'relative mx-auto overflow-hidden bg-black'}
+      style={compact ? undefined : { aspectRatio, width: `min(100%, ${previewMaxWidth}px)` }}
+    >
       {isDirectVideoUrl(item.videoUrl) ? (
         <video
           ref={videoRef}
@@ -70,7 +77,7 @@ export default function CreativeVideoPreview({ item }) {
         </a>
       )}
       {isDirectVideoUrl(item.videoUrl) && (
-        <button type="button" onClick={toggleAudio} className="absolute bottom-3 right-3 rounded-lg bg-black/75 px-3 py-2 text-xs font-semibold text-white">
+        <button type="button" onClick={toggleAudio} className={`absolute ${compact ? 'right-2 top-2' : 'bottom-3 right-3'} rounded-lg bg-black/75 px-3 py-2 text-xs font-semibold text-white`}>
           {muted ? 'Aktifkan suara' : 'Matikan suara'}
         </button>
       )}

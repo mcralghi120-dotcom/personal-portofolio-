@@ -1,8 +1,25 @@
 import AdminButton from './AdminButton.jsx';
 import CreativeVideoPreview from './CreativeVideoPreview.jsx';
 import { COLLECTIONS } from '../lib/constants.js';
-import { getSafeExternalUrl } from '../lib/media.js';
+import { getMediaAspectRatio, getSafeExternalUrl } from '../lib/media.js';
 import { imageError, itemSubtitle, itemTitle } from '../lib/storage.js';
+
+function profileBadge(item) {
+  const identity = `${item.platform || ''} ${item.url || ''} ${item.icon || ''}`.toLowerCase();
+  if (identity.includes('instagram') || identity.includes('tagra')) return 'IG';
+  if (identity.includes('linkedin') || identity.includes('ked')) return 'IN';
+  if (identity.includes('tiktok') || identity.includes('vide')) return 'TT';
+  if (identity.includes('youtube') || identity.includes('utub')) return 'YT';
+  if (identity.includes('mailto:') || identity.includes('email') || identity.includes('mail')) return '@';
+  return (item.platform || item.icon || '↗')
+    .trim()
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+}
 
 export default function CollectionView({
   collection,
@@ -15,6 +32,15 @@ export default function CollectionView({
   onMove,
   onOpen,
 }) {
+  const isCreativeVideoCollection = collection === 'creativeVideos';
+  const gridClass = isCreativeVideoCollection
+    ? 'flex flex-wrap justify-center gap-3'
+    : collection === 'skills'
+    ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
+    : collection === 'profileLinks'
+      ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+      : `grid grid-cols-1 ${columns} gap-4`;
+
   return (
     <div className="space-y-4">
       {admin && (
@@ -25,10 +51,20 @@ export default function CollectionView({
       {items.length === 0 ? (
         <div className="lux-card rounded-2xl p-8 text-center text-[#A1A1AA]">Belum ada data.</div>
       ) : (
-        <div className={`grid grid-cols-1 ${columns} gap-4`}>
+        <div className={gridClass}>
           {items.map((item) => {
             const title = itemTitle(item, collection);
-            const photo = collection === 'films' ? item.posterUrl || item.photos?.[0] : item.photos?.[0];
+            const projectAspectRatio = isCreativeVideoCollection
+              ? getMediaAspectRatio(item.videoUrl || item.url, item.aspectRatio)
+              : '16 / 9';
+            const [ratioWidth, ratioHeight] = projectAspectRatio.split('/').map(Number);
+            const projectCardMaxHeight = ratioWidth < ratioHeight ? 280 : 224;
+            const projectCardWidth = Math.round(projectCardMaxHeight * ratioWidth / ratioHeight);
+            const photo = collection === 'skills' || collection === 'profileLinks'
+              ? ''
+              : collection === 'films' ? item.posterUrl || item.photos?.[0] : item.photos?.[0];
+            const skillLevel = Math.max(1, Math.min(10, Number(item.level) || 5));
+            const skillLabel = skillLevel >= 9 ? 'Expert' : skillLevel >= 7 ? 'Mahir' : skillLevel >= 4 ? 'Menengah' : 'Pemula';
             const safeProfileUrl = getSafeExternalUrl(item.url);
             const directProfileLink = collection === 'profileLinks' && !admin && safeProfileUrl;
             const Card = directProfileLink ? 'a' : 'article';
@@ -38,7 +74,10 @@ export default function CollectionView({
                 {...(directProfileLink
                   ? { href: safeProfileUrl, target: '_blank', rel: 'noopener noreferrer' }
                   : { role: 'button', tabIndex: 0 })}
-                className="lux-card rounded-2xl overflow-hidden group"
+                className={`lux-card rounded-2xl overflow-hidden group ${isCreativeVideoCollection ? 'relative flex-none bg-black' : ''}`}
+                style={isCreativeVideoCollection
+                  ? { aspectRatio: projectAspectRatio, width: `min(100%, ${projectCardWidth}px)` }
+                  : undefined}
                 onClick={directProfileLink ? undefined : () => onOpen(collection, item)}
                 onKeyDown={directProfileLink ? undefined : (event) => {
                   if (event.target !== event.currentTarget) return;
@@ -48,43 +87,70 @@ export default function CollectionView({
                   }
                 }}
               >
-                {collection === 'creativeVideos' && item.videoUrl ? (
-                  <CreativeVideoPreview item={item} />
+                {isCreativeVideoCollection ? (
+                  <div className="absolute inset-0 overflow-hidden rounded-2xl bg-black">
+                    {item.videoUrl ? (
+                      <CreativeVideoPreview item={item} compact />
+                    ) : null}
+                  </div>
+                ) : collection === 'profileLinks' ? (
+                  <div className="flex items-center gap-3 p-3.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-obsidian text-xs font-bold tracking-wide text-emeraldLux-400">
+                      {item.iconUrl
+                        ? <img src={item.iconUrl} alt="" className="h-full w-full object-cover" />
+                        : <span aria-hidden="true">{profileBadge(item)}</span>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate font-syne text-sm font-bold text-white">{title}</h3>
+                      {item.handle && <p className="mt-0.5 truncate text-xs text-[#A1A1AA]">{item.handle}</p>}
+                    </div>
+                    {!admin && <span aria-hidden="true" className="shrink-0 text-xs text-emeraldLux-400">↗</span>}
+                  </div>
+                ) : collection === 'skills' ? (
+                  <div className="flex items-center gap-3 p-4">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-obsidian text-xl text-emeraldLux-400">
+                      {item.iconUrl
+                        ? <img src={item.iconUrl} alt="" className="h-full w-full object-cover" />
+                        : <span className="max-w-full truncate px-1 text-center text-sm">{item.icon || '◆'}</span>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                        <h3 className="truncate font-syne text-base font-bold text-white">{title}</h3>
+                        <span className="whitespace-nowrap text-xs text-champagne-400">{skillLevel}/10 · {skillLabel}</span>
+                      </div>
+                      {item.category && <p className="mt-1 truncate text-xs text-emeraldLux-400">{item.category}</p>}
+                    </div>
+                  </div>
                 ) : photo ? (
                   <img
                     src={photo}
                     alt={title}
-                    className="w-full aspect-[16/9] object-cover bg-obsidian"
+                    className="aspect-[16/9] max-h-44 w-full object-cover bg-obsidian"
                     onError={(event) => imageError(event, title)}
                   />
-                ) : collection === 'skills' ? (
-                  <div className="flex aspect-[16/9] items-center justify-center bg-gradient-to-br from-emeraldLux-500/15 to-card">
-                    {item.iconUrl
-                      ? <img src={item.iconUrl} alt="" className="h-16 w-16 rounded-2xl object-cover" />
-                      : <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emeraldLux-500/40 bg-obsidian/80 text-3xl text-emeraldLux-400">{item.icon || '◆'}</span>}
-                  </div>
                 ) : null}
-                <div className="p-5">
+                {isCreativeVideoCollection ? (
+                  <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/95 via-black/75 to-transparent p-3 pt-10">
+                    <h3 className="line-clamp-2 font-syne text-sm font-bold text-white sm:text-base">{title}</h3>
+                    {itemSubtitle(item) && <p className="mt-1 line-clamp-2 text-[11px] text-emeraldLux-400 sm:text-xs">{itemSubtitle(item)}</p>}
+                    {admin && (
+                      <div className="mt-2 flex flex-wrap gap-2" onClick={(event) => event.stopPropagation()}>
+                        <AdminButton onClick={() => onEdit(collection, item)}>Edit item</AdminButton>
+                        <AdminButton danger onClick={() => onDelete(collection, item)}>Hapus</AdminButton>
+                      </div>
+                    )}
+                  </div>
+                ) : collection !== 'skills' && collection !== 'profileLinks' && <div className="p-3 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      {collection === 'profileLinks' && (
-                        <div className="mb-2 flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-line bg-obsidian text-emeraldLux-400">
-                          {item.iconUrl ? <img src={item.iconUrl} alt="" className="h-full w-full object-cover" /> : item.icon || '↗'}
-                        </div>
-                      )}
-                      <h3 className="font-syne font-bold text-white text-lg">{title}</h3>
-                      {itemSubtitle(item) && <p className="text-xs text-emeraldLux-400 mt-1">{itemSubtitle(item)}</p>}
+                      <h3 className="font-syne font-bold text-white text-base sm:text-lg">{title}</h3>
+                      {itemSubtitle(item) && <p className="mt-0.5 text-xs text-emeraldLux-400 sm:mt-1">{itemSubtitle(item)}</p>}
                     </div>
                     {collection === 'wishlists' && (
                       <span className="text-xs text-champagne-400">{item.progress || 0}%</span>
                     )}
-                    {collection === 'skills' && (
-                      <span className="text-xs text-champagne-400">
-                        {Math.max(1, Math.min(10, Number(item.level) || 5))}/10 · {Number(item.level) >= 9 ? 'Expert' : Number(item.level) >= 7 ? 'Mahir' : Number(item.level) >= 4 ? 'Menengah' : 'Pemula'}
-                      </span>
-                    )}
                   </div>
-                  <p className="text-sm text-[#A1A1AA] mt-3 line-clamp-3 whitespace-pre-line">
+                  <p className="mt-2 line-clamp-2 whitespace-pre-line text-xs text-[#A1A1AA] sm:mt-3 sm:line-clamp-3 sm:text-sm">
                     {item.description || item.notes || item.handle || item.level || 'Buka untuk melihat detail.'}
                   </p>
                   {collection === 'wishlists' && (
@@ -93,7 +159,7 @@ export default function CollectionView({
                     </div>
                   )}
                   {admin && (
-                    <div className="flex gap-2 mt-4" onClick={(event) => event.stopPropagation()}>
+                    <div className="mt-3 flex flex-wrap gap-2 sm:mt-4" onClick={(event) => event.stopPropagation()}>
                       <AdminButton onClick={() => onEdit(collection, item)}>Edit item</AdminButton>
                       {collection === 'skills' && (
                         <>
@@ -104,7 +170,21 @@ export default function CollectionView({
                       <AdminButton danger onClick={() => onDelete(collection, item)}>Hapus</AdminButton>
                     </div>
                   )}
-                </div>
+                </div>}
+                {collection === 'skills' && admin && (
+                  <div className="flex flex-wrap gap-2 px-4 pb-4" onClick={(event) => event.stopPropagation()}>
+                    <AdminButton onClick={() => onEdit(collection, item)}>Edit item</AdminButton>
+                    <AdminButton onClick={() => onMove?.(collection, item, -1)} aria-label={`Pindahkan ${title} ke atas`}>↑</AdminButton>
+                    <AdminButton onClick={() => onMove?.(collection, item, 1)} aria-label={`Pindahkan ${title} ke bawah`}>↓</AdminButton>
+                    <AdminButton danger onClick={() => onDelete(collection, item)}>Hapus</AdminButton>
+                  </div>
+                )}
+                {collection === 'profileLinks' && admin && (
+                  <div className="flex gap-2 px-3.5 pb-3.5" onClick={(event) => event.stopPropagation()}>
+                    <AdminButton onClick={() => onEdit(collection, item)}>Edit item</AdminButton>
+                    <AdminButton danger onClick={() => onDelete(collection, item)}>Hapus</AdminButton>
+                  </div>
+                )}
               </Card>
             );
           })}

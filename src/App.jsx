@@ -7,6 +7,7 @@ import Modal from './components/Modal.jsx';
 import HeroSection from './sections/HeroSection.jsx';
 import AboutSection from './sections/AboutSection.jsx';
 import PortfolioHub from './sections/PortfolioHub.jsx';
+import ReviewsPanel from './sections/ReviewsPanel.jsx';
 import { DEFAULT_DATA } from './data.js';
 import {
   COLLECTIONS,
@@ -32,6 +33,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 function App() {
   const [data, setData] = useState(() => clone(DEFAULT_DATA));
   const [loaded, setLoaded] = useState(false);
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
   const [projectTab, setProjectTab] = useState('film');
@@ -46,6 +48,11 @@ function App() {
   const toastTimer = useRef(null);
   const importInput = useRef(null);
   const saveTimer = useRef(null);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setLoadingTimedOut(true), 4500);
+    return () => window.clearTimeout(timeout);
+  }, []);
 
   const notify = useCallback((message, isError = false) => {
     setToast({ message, isError });
@@ -131,6 +138,8 @@ function App() {
         setProjectTab(hash);
       } else if (TABS.some(([id]) => id === hash)) {
         setActiveTab(hash);
+      } else if (hash === 'wishlist' || hash === 'ulasan') {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
       }
     };
     readHash();
@@ -144,7 +153,11 @@ function App() {
 
   const changeTab = (tab) => {
     setActiveTab(tab);
-    window.location.hash = tab;
+    if (tab === 'wishlist') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    } else {
+      window.location.hash = tab;
+    }
   };
 
   const changeProjectTab = (tab) => {
@@ -412,6 +425,15 @@ function App() {
     }
   };
 
+  if (!loaded && !loadingTimedOut) {
+    return (
+      <div className="portfolio-loading-screen" role="status" aria-live="polite">
+        <div className="loading-orbit" aria-hidden="true"><span /></div>
+        <p>Welcome to BangAlghi — Portfolio is loading...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-obsidian text-[#F4F4F5] bg-ambient antialiased pb-24">
       <header className="fixed top-0 left-0 right-0 z-40 border-b border-line bg-obsidian/85 backdrop-blur-xl">
@@ -470,9 +492,6 @@ function App() {
           onSelectProjectTab={changeProjectTab}
           onUpdateText={updateText}
           onEditCv={openCvEditor}
-          notify={notify}
-          onSubmitReview={submitReview}
-          onToggleReview={toggleReview}
           onAddEntry={openEntryEditor}
           onEditEntry={openEntryEditor}
           onDeleteEntry={deleteEntry}
@@ -480,6 +499,18 @@ function App() {
           onOpenEntry={openDetail}
         />
       </main>
+
+      <section id="reviews" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <ReviewsPanel
+          admin={admin}
+          reviews={data.reviews || []}
+          notify={notify}
+          onSubmitReview={submitReview}
+          onToggleReview={toggleReview}
+          onEditEntry={openEntryEditor}
+          onDeleteEntry={deleteEntry}
+        />
+      </section>
 
       <footer className="border-t border-line py-10 bg-obsidian">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#A1A1AA]">
@@ -493,6 +524,7 @@ function App() {
           <span className="text-xs font-semibold text-emeraldLux-400">Admin Mode Aktif</span>
           <div className="flex flex-wrap gap-2">
             <AdminButton onClick={openHeroEditor}>Hero</AdminButton>
+            <AdminButton onClick={() => changeTab('wishlist')}>Wishlist archive</AdminButton>
             <AdminButton onClick={exportBackup}>Export JSON</AdminButton>
             <AdminButton onClick={() => importInput.current?.click()}>Import JSON</AdminButton>
             <AdminButton danger onClick={resetData}>Reset Awal</AdminButton>

@@ -1,7 +1,7 @@
 import AdminButton from '../components/AdminButton.jsx';
 import CollectionView from '../components/CollectionView.jsx';
 import EditableText from '../components/EditableText.jsx';
-import { imageError } from '../lib/storage.js';
+import PortraitImage from '../components/PortraitImage.jsx';
 
 export default function ProfilePanel({
   admin,
@@ -20,11 +20,11 @@ export default function ProfilePanel({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <section className="lg:col-span-5 lux-card rounded-2xl p-6 space-y-5">
         <div className="flex items-center gap-4">
-          <img
+          <PortraitImage
             src={hero.portraitUrl}
             alt="Avatar"
-            className="w-16 h-16 rounded-2xl object-cover object-top border border-line bg-obsidian shrink-0"
-            onError={(event) => imageError(event, 'BA')}
+            className="h-16 w-16 shrink-0 rounded-2xl border border-line"
+            imageClassName="object-cover object-top"
           />
           <div className="min-w-0">
             <EditableText value={texts.fullName} enabled={admin} onSave={(value) => onUpdateText('fullName', value)} as="h3" className="text-base font-bold text-white truncate" />

@@ -342,7 +342,11 @@ export default function AdminEditor({ editor, onSave, onClose }) {
             <div className="space-y-3">
               <TextField label="URL foto profil" value={value.portraitUrl} onChange={(next) => update('portraitUrl', next)} />
               <label className="block"><span className={labelClass}>Upload foto profil (maks. 8 MB)</span><input type="file" accept="image/*" onChange={(event) => uploadOne(event, (url) => update('portraitUrl', url))} className={fileClass} /></label>
-              <img src={value.portraitUrl} alt="Pratinjau foto profil" className="h-28 w-24 rounded-xl bg-card object-cover" style={{ opacity: value.portraitOpacity }} />
+              <div className="flex h-28 w-24 items-center justify-center overflow-hidden rounded-xl border border-line bg-[#0F2C23] text-center text-xs font-semibold tracking-wider text-emeraldLux-400" style={{ opacity: value.portraitOpacity }}>
+                {value.portraitUrl
+                  ? <img src={value.portraitUrl} alt="Pratinjau foto profil" className="h-full w-full object-cover" />
+                  : 'BangAlghi'}
+              </div>
               <label className="block">
                 <span className={labelClass}>Opacity foto profil · {Math.round(value.portraitOpacity * 100)}%</span>
                 <input type="range" min="0" max="1" step="0.05" value={value.portraitOpacity} onChange={(event) => update('portraitOpacity', Number(event.target.value))} className="w-full accent-emerald-400" />

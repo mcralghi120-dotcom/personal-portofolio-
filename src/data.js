@@ -3,7 +3,7 @@ export const DEFAULT_DATA = {
         bannerUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80',
         bannerOpacity: 0.34,
         bannerPosY: 45,
-        portraitUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=900&q=80',
+        portraitUrl: '',
         portraitMask: 'bottom', // 'bottom' | 'radial' | 'round'
         portraitOpacity: 1,
         overlayOpacity: 1,

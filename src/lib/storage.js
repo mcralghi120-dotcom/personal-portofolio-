@@ -8,6 +8,7 @@ const STATE_KEY = 'main';
 const PORTFOLIO_STATE_ID = 'main';
 const LS_FALLBACK_KEY = 'bangalghi_portfolio_v3_fallback';
 const MEDIA_BUCKET = 'Portofolio-media';
+const LEGACY_TEMPLATE_PORTRAIT_ID = 'photo-1506794778202-cad84cf45f1d';
 const MEDIA_EXTENSIONS = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -30,10 +31,14 @@ export function clone(value) {
 
 export function mergeDefaults(saved) {
   const defaults = clone(DEFAULT_DATA);
+  const savedHero = { ...(saved.hero || {}) };
+  if (typeof savedHero.portraitUrl === 'string' && savedHero.portraitUrl.includes(LEGACY_TEMPLATE_PORTRAIT_ID)) {
+    savedHero.portraitUrl = '';
+  }
   return {
     ...defaults,
     ...saved,
-    hero: { ...defaults.hero, ...(saved.hero || {}) },
+    hero: { ...defaults.hero, ...savedHero },
     texts: { ...defaults.texts, ...(saved.texts || {}) },
   };
 }

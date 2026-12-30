@@ -1,5 +1,6 @@
 import AdminButton from '../components/AdminButton.jsx';
 import EditableText from '../components/EditableText.jsx';
+import PortraitImage from '../components/PortraitImage.jsx';
 import { imageError } from '../lib/storage.js';
 
 export default function HeroSection({ admin, hero, texts, stats, cvUrl, onUpdateText, onEditHero, onEditTexts, onEditStats, onUpdateStat }) {
@@ -14,11 +15,23 @@ export default function HeroSection({ admin, hero, texts, stats, cvUrl, onUpdate
         <div className="absolute inset-0 bg-gradient-to-r from-obsidian/85 via-transparent to-obsidian/85" style={{ opacity: hero.overlayOpacity ?? 1 }} />
       </div>
       {admin && <div className="relative z-30 max-w-7xl mx-auto px-4 w-full flex justify-end"><AdminButton onClick={onEditHero}>Edit Hero Media</AdminButton></div>}
-      <div className="absolute inset-x-0 top-20 sm:top-16 md:top-12 flex justify-center overflow-hidden z-[1] pointer-events-none px-2">
+      <div className="absolute inset-x-0 top-20 sm:top-16 md:top-12 hidden md:flex justify-center overflow-hidden z-[1] pointer-events-none px-2">
         <EditableText value={texts.heroWordmark} enabled={admin} onSave={(value) => onUpdateText('heroWordmark', value)} as="h1" className="watermark-wordmark pointer-events-auto text-[24vw] sm:text-[21vw] lg:text-[260px] whitespace-nowrap leading-none text-center" />
       </div>
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 flex items-center">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-end w-full">
+          <div className="order-0 text-center md:hidden">
+            <EditableText value={texts.heroWordmark} enabled={admin} onSave={(value) => onUpdateText('heroWordmark', value)} as="h1" className="text-sm font-bold uppercase tracking-[0.3em] text-emeraldLux-400" />
+          </div>
+          <div className="lg:col-span-6 order-1 lg:order-2 flex justify-center lg:justify-end">
+            <PortraitImage
+              src={hero.portraitUrl}
+              alt="Pas Foto BangAlghi"
+              className={`h-80 w-64 sm:h-[430px] sm:w-80 ${portraitMaskClass} ${portraitShapeClass}`}
+              imageClassName={`object-cover object-top ${portraitMaskClass} ${portraitShapeClass}`}
+              style={{ opacity: hero.portraitOpacity ?? 1 }}
+            />
+          </div>
           <div className="lg:col-span-6 space-y-5 order-2 lg:order-1 pb-2 lg:pb-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-elevated/85 border border-line text-xs font-medium text-emeraldLux-400">
               <span className="w-1.5 h-1.5 rounded-full bg-emeraldLux-400" />
@@ -35,9 +48,6 @@ export default function HeroSection({ admin, hero, texts, stats, cvUrl, onUpdate
               <a href="#portfolio-hub" className="px-5 py-3 rounded-xl bg-elevated/85 border border-line text-white font-semibold text-sm">Jelajahi Karya</a>
               {admin && <AdminButton onClick={onEditTexts}>Edit Teks</AdminButton>}
             </div>
-          </div>
-          <div className="lg:col-span-6 order-1 lg:order-2 flex justify-center lg:justify-end">
-            <img src={hero.portraitUrl} alt="Pas Foto BangAlghi" className={`w-64 h-80 sm:w-80 sm:h-[430px] object-cover object-top ${portraitMaskClass} ${portraitShapeClass}`} style={{ opacity: hero.portraitOpacity ?? 1 }} onError={(event) => imageError(event, 'BangAlghi')} />
           </div>
         </div>
       </div>

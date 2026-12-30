@@ -1,13 +1,11 @@
 export const TABS = [
-  ['profile', 'Profil'],
-  ['project', 'Proyek'],
-  ['work', 'Pengalaman'],
-  ['sekolah', 'Pendidikan'],
-  ['organisasi', 'Organisasi'],
-  ['achievement', 'Pencapaian'],
-  ['skills', 'SKILL'],
-  ['wishlist', 'Wishlist'],
-  ['ulasan', 'Ulasan'],
+  ['profile', 'Profile'],
+  ['project', 'Projects'],
+  ['work', 'Work Experience'],
+  ['sekolah', 'Education'],
+  ['organisasi', 'Organizations'],
+  ['achievement', 'Achievements'],
+  ['skills', 'Skills'],
 ];
 
 export const COLLECTIONS = {
