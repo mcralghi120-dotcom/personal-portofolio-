@@ -1,6 +1,6 @@
 import { DEFAULT_DATA } from '../data.js';
 import { COLLECTIONS } from './constants.js';
-import { supabase } from './supabase.js';
+import { isSupabaseConfigured, supabase } from './supabase.js';
 
 const DB_NAME = 'BangAlghiPortfolioDB';
 const STORE_NAME = 'portfolioState';
@@ -16,6 +16,13 @@ const MEDIA_EXTENSIONS = {
   'image/avif': 'avif',
   'application/pdf': 'pdf',
 };
+
+function requireSupabase() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase belum dikonfigurasi. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY.');
+  }
+  return supabase;
+}
 
 export function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -81,6 +88,8 @@ function mapReview(row) {
 }
 
 export async function loadPortfolio() {
+  if (!isSupabaseConfigured || !supabase) return loadLegacyPortfolio();
+
   const [{ data: state, error: stateError }, { data: reviewRows, error: reviewError }] = await Promise.all([
     supabase.from('portfolio_state').select('data').eq('id', PORTFOLIO_STATE_ID).maybeSingle(),
     supabase.from('portfolio_reviews').select('*').order('created_at', { ascending: false }),
@@ -110,19 +119,20 @@ async function uploadInlineAssets(value, uploadedPaths) {
       throw new Error(`Tipe media ${contentType} tidak didukung untuk upload.`);
     }
 
+    const client = requireSupabase();
     const blob = await (await fetch(value)).blob();
     const fileName = globalThis.crypto?.randomUUID
       ? globalThis.crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const path = `portfolio/${new Date().toISOString().slice(0, 10)}/${fileName}.${extension}`;
-    const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, blob, {
+    const { error } = await client.storage.from(MEDIA_BUCKET).upload(path, blob, {
       contentType,
       cacheControl: '31536000',
       upsert: false,
     });
     if (error) throw error;
     uploadedPaths.push(path);
-    return supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
+    return client.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
   }
 
   if (Array.isArray(value)) {
@@ -142,8 +152,9 @@ export async function uploadInlinePortfolioAssets(value) {
 }
 
 export async function initializePortfolio(data) {
+  const client = requireSupabase();
   const normalized = await uploadInlinePortfolioAssets(data);
-  const { error } = await supabase.from('portfolio_state').upsert(
+  const { error } = await client.from('portfolio_state').upsert(
     { id: PORTFOLIO_STATE_ID, data: normalized },
     { onConflict: 'id', ignoreDuplicates: true },
   );
@@ -152,10 +163,11 @@ export async function initializePortfolio(data) {
 }
 
 export async function savePortfolio(data) {
+  const client = requireSupabase();
   const uploadedPaths = [];
   try {
     const normalized = await uploadInlineAssets(data, uploadedPaths);
-    const { error } = await supabase.from('portfolio_state').upsert(
+    const { error } = await client.from('portfolio_state').upsert(
       {
         id: PORTFOLIO_STATE_ID,
         data: normalized,
@@ -167,7 +179,7 @@ export async function savePortfolio(data) {
     return normalized;
   } catch (error) {
     if (uploadedPaths.length) {
-      const { error: cleanupError } = await supabase.storage.from(MEDIA_BUCKET).remove(uploadedPaths);
+      const { error: cleanupError } = await client.storage.from(MEDIA_BUCKET).remove(uploadedPaths);
       if (cleanupError) console.error('Gagal membersihkan upload media yang tidak tersimpan:', cleanupError);
     }
     throw error;
@@ -175,7 +187,8 @@ export async function savePortfolio(data) {
 }
 
 export async function createPortfolioReview(review) {
-  const { data, error } = await supabase
+  const client = requireSupabase();
+  const { data, error } = await client
     .from('portfolio_reviews')
     .insert({
       reviewer_name: review.name.trim(),
@@ -190,7 +203,8 @@ export async function createPortfolioReview(review) {
 }
 
 export async function updatePortfolioReview(review) {
-  const { data, error } = await supabase
+  const client = requireSupabase();
+  const { data, error } = await client
     .from('portfolio_reviews')
     .update({
       reviewer_name: review.name.trim(),
@@ -207,12 +221,14 @@ export async function updatePortfolioReview(review) {
 }
 
 export async function deletePortfolioReview(id) {
-  const { error } = await supabase.from('portfolio_reviews').delete().eq('id', id);
+  const client = requireSupabase();
+  const { error } = await client.from('portfolio_reviews').delete().eq('id', id);
   if (error) throw error;
 }
 
 export async function deleteAllPortfolioReviews() {
-  const { error } = await supabase.from('portfolio_reviews').delete().not('id', 'is', null);
+  const client = requireSupabase();
+  const { error } = await client.from('portfolio_reviews').delete().not('id', 'is', null);
   if (error) throw error;
 }
 

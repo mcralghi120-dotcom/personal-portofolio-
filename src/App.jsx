@@ -27,7 +27,7 @@ import {
   updatePortfolioReview,
   uploadInlinePortfolioAssets,
 } from './lib/storage.js';
-import { supabase } from './lib/supabase.js';
+import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 
 function App() {
   const [data, setData] = useState(() => clone(DEFAULT_DATA));
@@ -78,6 +78,7 @@ function App() {
   }, [notify]);
 
   useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return undefined;
     let active = true;
     supabase.auth.getSession()
       .then(async ({ data: sessionData, error }) => {
@@ -157,6 +158,9 @@ function App() {
     setAuthBusy(true);
     setLoginError('');
     try {
+      if (!isSupabaseConfigured || !supabase) {
+        throw new Error('Supabase belum dikonfigurasi. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY.');
+      }
       const email = loginEmail.trim().toLowerCase();
       if (!loaded) throw new Error('Data portofolio masih dimuat. Coba lagi sebentar.');
       const result = authMode === 'signup'
@@ -192,6 +196,10 @@ function App() {
   };
 
   const toggleAdmin = async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      notify('Supabase belum dikonfigurasi. Admin Mode memerlukan koneksi Supabase.', true);
+      return;
+    }
     if (admin) {
       const { error } = await supabase.auth.signOut();
       if (error) {
