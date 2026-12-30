@@ -10,6 +10,7 @@ const TAB_COLLECTIONS = {
   work: 'works',
   sekolah: 'sekolah',
   organisasi: 'organisasi',
+  skills: 'skills',
   wishlist: 'wishlists',
 };
 
@@ -28,6 +29,7 @@ export default function PortfolioHub({
   onAddEntry,
   onEditEntry,
   onDeleteEntry,
+  onMoveEntry,
   onOpenEntry,
 }) {
   const renderPanel = () => {
@@ -89,6 +91,7 @@ export default function PortfolioHub({
           onAdd={onAddEntry}
           onEdit={onEditEntry}
           onDelete={onDeleteEntry}
+          onMove={onMoveEntry}
           onOpen={onOpenEntry}
         />
       );

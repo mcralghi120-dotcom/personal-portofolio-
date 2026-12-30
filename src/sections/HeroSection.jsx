@@ -10,8 +10,8 @@ export default function HeroSection({ admin, hero, texts, stats, cvUrl, onUpdate
     <section id="hero" className="relative pt-24 pb-14 sm:pt-28 sm:pb-20 overflow-hidden min-h-[88vh] flex flex-col justify-between">
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
         <img src={hero.bannerUrl} alt="Hero Banner" className="w-full h-full object-cover hero-banner-mask" style={{ opacity: hero.bannerOpacity, objectPosition: `50% ${hero.bannerPosY}%` }} onError={(event) => imageError(event, 'BANGALGHI PORTFOLIO')} />
-        <div className="absolute inset-0 bg-gradient-to-b from-obsidian/55 via-obsidian/35 to-obsidian" />
-        <div className="absolute inset-0 bg-gradient-to-r from-obsidian/85 via-transparent to-obsidian/85" />
+        <div className="absolute inset-0 bg-gradient-to-b from-obsidian/55 via-obsidian/35 to-obsidian" style={{ opacity: hero.overlayOpacity ?? 1 }} />
+        <div className="absolute inset-0 bg-gradient-to-r from-obsidian/85 via-transparent to-obsidian/85" style={{ opacity: hero.overlayOpacity ?? 1 }} />
       </div>
       {admin && <div className="relative z-30 max-w-7xl mx-auto px-4 w-full flex justify-end"><AdminButton onClick={onEditHero}>Edit Hero Media</AdminButton></div>}
       <div className="absolute inset-x-0 top-20 sm:top-16 md:top-12 flex justify-center overflow-hidden z-[1] pointer-events-none px-2">
@@ -37,14 +37,14 @@ export default function HeroSection({ admin, hero, texts, stats, cvUrl, onUpdate
             </div>
           </div>
           <div className="lg:col-span-6 order-1 lg:order-2 flex justify-center lg:justify-end">
-            <img src={hero.portraitUrl} alt="Pas Foto BangAlghi" className={`w-64 h-80 sm:w-80 sm:h-[430px] object-cover object-top ${portraitMaskClass} ${portraitShapeClass}`} onError={(event) => imageError(event, 'BangAlghi')} />
+            <img src={hero.portraitUrl} alt="Pas Foto BangAlghi" className={`w-64 h-80 sm:w-80 sm:h-[430px] object-cover object-top ${portraitMaskClass} ${portraitShapeClass}`} style={{ opacity: hero.portraitOpacity ?? 1 }} onError={(event) => imageError(event, 'BangAlghi')} />
           </div>
         </div>
       </div>
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <EditableText value={texts.statsSectionLabel} enabled={admin} onSave={(value) => onUpdateText('statsSectionLabel', value)} as="h2" className="text-xs uppercase tracking-[0.24em] text-emeraldLux-400 font-semibold" />
-          {admin && <AdminButton onClick={onEditStats}>Edit Statistik JSON</AdminButton>}
+          {admin && <AdminButton onClick={onEditStats}>Edit Statistik</AdminButton>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {stats.map((stat, index) => (

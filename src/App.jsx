@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminButton from './components/AdminButton.jsx';
 import AdminEditor from './components/AdminEditor.jsx';
+import Carousel from './components/Carousel.jsx';
 import EditableText from './components/EditableText.jsx';
 import Modal from './components/Modal.jsx';
 import HeroSection from './sections/HeroSection.jsx';
@@ -16,7 +17,6 @@ import {
   createPortfolioReview,
   deleteAllPortfolioReviews,
   deletePortfolioReview,
-  imageError,
   initializePortfolio,
   itemSubtitle,
   itemTitle,
@@ -222,20 +222,28 @@ function App() {
     }));
   };
 
-  const openJsonEditor = (title, value, onSave) => {
-    setEditor({ type: 'json', title, value: JSON.stringify(value, null, 2), onSave });
+  const moveEntry = (collection, item, direction) => {
+    updateCollection(collection, (items) => {
+      const index = items.findIndex((entry) => entry.id === item.id);
+      const nextIndex = index + direction;
+      if (index < 0 || nextIndex < 0 || nextIndex >= items.length) return items;
+      const reordered = [...items];
+      [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
+      return reordered;
+    });
   };
 
   const openEntryEditor = (collection, item = null) => {
     const isNew = item === null;
-    const value = item || makeNewItem(collection);
+    const value = item ? { ...item } : makeNewItem(collection);
     setEditor({
-      type: collection === 'achievements' ? 'achievement' : 'json',
+      type: 'entry',
+      collection,
       title: `${isNew ? 'Tambah' : 'Edit'} ${COLLECTIONS[collection].title}`,
-      value: collection === 'achievements' ? { ...value } : JSON.stringify(value, null, 2),
+      value,
       onSave: async (parsed) => {
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error('Data pencapaian tidak valid.');
+          throw new Error('Data item tidak valid.');
         }
         let safeItem = { ...parsed, id: parsed.id || `${collection}_${Date.now()}` };
         if (collection === 'reviews' && parsed.source === 'supabase') {
@@ -265,7 +273,11 @@ function App() {
     }
   };
 
-  const openDetail = (collection, item) => setDetail({ collection, item });
+  const openDetail = (collection, item) => setDetail({
+    collection,
+    item,
+    startUnmuted: collection === 'creativeVideos',
+  });
 
   const openHeroEditor = () => setEditor({
     type: 'hero',
@@ -282,25 +294,42 @@ function App() {
     },
   });
 
-  const openTextsEditor = () => openJsonEditor('Edit teks hero', data.texts, (value) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Data teks tidak valid.');
-    setData((current) => ({ ...current, texts: { ...current.texts, ...value } }));
-    setEditor(null);
-    notify('Teks hero diperbarui');
+  const openTextsEditor = () => setEditor({
+    type: 'texts',
+    title: 'Edit Teks Portofolio',
+    value: { ...data.texts },
+    onSave: (value) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Data teks tidak valid.');
+      setData((current) => ({ ...current, texts: { ...current.texts, ...value } }));
+      setEditor(null);
+      notify('Teks portofolio diperbarui');
+    },
   });
 
-  const openStatsEditor = () => openJsonEditor('Edit statistik', data.stats, (value) => {
-    if (!Array.isArray(value)) throw new Error('Statistik harus berupa array.');
-    setData((current) => ({ ...current, stats: value }));
-    setEditor(null);
-    notify('Statistik diperbarui');
+  const openStatsEditor = () => setEditor({
+    type: 'stats',
+    title: 'Edit Statistik',
+    value: (data.stats || []).map((stat) => ({ ...stat })),
+    onSave: (value) => {
+      if (!Array.isArray(value)) throw new Error('Statistik harus berupa daftar.');
+      setData((current) => ({ ...current, stats: value }));
+      setEditor(null);
+      notify('Statistik diperbarui');
+    },
   });
 
-  const openSkillsEditor = () => openJsonEditor('Edit keahlian (array JSON)', data.aboutChips, (value) => {
-    if (!Array.isArray(value)) throw new Error('Keahlian harus berupa array.');
-    setData((current) => ({ ...current, aboutChips: value }));
-    setEditor(null);
-    notify('Keahlian diperbarui');
+  const openSkillsEditor = () => setEditor({
+    type: 'chips',
+    title: 'Edit Keahlian Utama',
+    value: [...(data.aboutChips || [])],
+    onSave: (value) => {
+      if (!Array.isArray(value) || value.some((skill) => typeof skill !== 'string')) {
+        throw new Error('Keahlian harus berupa daftar teks.');
+      }
+      setData((current) => ({ ...current, aboutChips: value.filter((skill) => skill.trim()) }));
+      setEditor(null);
+      notify('Keahlian utama diperbarui');
+    },
   });
 
   const openCvEditor = () => setEditor({
@@ -327,10 +356,9 @@ function App() {
   const saveEditor = async (event, value) => {
     event.preventDefault();
     try {
-      const parsed = editor.type === 'json' ? JSON.parse(value) : value;
-      await editor.onSave(await uploadInlinePortfolioAssets(parsed));
+      await editor.onSave(await uploadInlinePortfolioAssets(value));
     } catch (error) {
-      notify(error instanceof SyntaxError ? 'Format JSON tidak valid.' : error.message, true);
+      notify(error.message || 'Perubahan gagal disimpan.', true);
     }
   };
 
@@ -456,6 +484,7 @@ function App() {
           onAddEntry={openEntryEditor}
           onEditEntry={openEntryEditor}
           onDeleteEntry={deleteEntry}
+          onMoveEntry={moveEntry}
           onOpenEntry={openDetail}
         />
       </main>
@@ -502,24 +531,24 @@ function App() {
       )}
 
       {editor && (
-        <Modal title={editor.title} onClose={() => setEditor(null)} wide>
+        <Modal title={editor.title} onClose={() => setEditor(null)} wide expandable>
           <AdminEditor editor={editor} onSave={saveEditor} onClose={() => setEditor(null)} />
         </Modal>
       )}
 
       {detail && (
-        <Modal title={itemTitle(detail.item, detail.collection)} onClose={() => setDetail(null)} wide>
+        <Modal title={itemTitle(detail.item, detail.collection)} onClose={() => setDetail(null)} wide expandable>
           <div className="space-y-4">
             {itemSubtitle(detail.item) && <p className="text-sm text-emeraldLux-400">{itemSubtitle(detail.item)}</p>}
+            <Carousel item={detail.item} collection={detail.collection} startUnmuted={detail.startUnmuted} />
             {detail.item.description && <p className="text-sm text-[#D4D4D8] leading-relaxed whitespace-pre-line">{detail.item.description}</p>}
             {detail.item.notes && <p className="text-sm text-[#D4D4D8] leading-relaxed whitespace-pre-line">{detail.item.notes}</p>}
-            {detail.item.photos?.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {detail.item.photos.map((photo, index) => <img key={`${photo}-${index}`} src={photo} alt={`${itemTitle(detail.item, detail.collection)} ${index + 1}`} className="w-full rounded-xl object-cover max-h-80" onError={(event) => imageError(event, 'Dokumentasi')} />)}
+            {detail.collection === 'skills' && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {detail.item.category && <span className="rounded-full border border-line px-3 py-1 text-emeraldLux-400">{detail.item.category}</span>}
+                {detail.item.level && <span className="rounded-full border border-line px-3 py-1 text-champagne-400">{detail.item.level}</span>}
               </div>
             )}
-            {detail.item.videoUrl && <a href={detail.item.videoUrl} target="_blank" rel="noreferrer" className="text-sm text-emeraldLux-400 underline">Buka video / tautan</a>}
-            {detail.item.link && <a href={detail.item.link} target="_blank" rel="noreferrer" className="block text-sm text-emeraldLux-400 underline">Buka tautan terkait</a>}
             {admin && <AdminButton onClick={() => { setDetail(null); openEntryEditor(detail.collection, detail.item); }}>Edit item</AdminButton>}
           </div>
         </Modal>

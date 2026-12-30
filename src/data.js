@@ -5,6 +5,8 @@ export const DEFAULT_DATA = {
         bannerPosY: 45,
         portraitUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=900&q=80',
         portraitMask: 'bottom', // 'bottom' | 'radial' | 'round'
+        portraitOpacity: 1,
+        overlayOpacity: 1,
       },
       cvUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
       texts: {
@@ -33,6 +35,7 @@ export const DEFAULT_DATA = {
         footerTagline: '"experience addict"',
       },
       aboutChips: ['Film Production', 'Video Editing', 'Content Creation', 'Brand Storytelling', 'Event Leadership', 'Digital Marketing'],
+      skills: [],
       stats: [
         { value: '15+', label: 'Proyek & Karya', desc: 'Film, Reels & Riset' },
         { value: 'Top 5', label: 'Creator SAC', desc: 'Hotel Grand Edge' },

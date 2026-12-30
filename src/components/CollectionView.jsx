@@ -1,4 +1,5 @@
 import AdminButton from './AdminButton.jsx';
+import CreativeVideoPreview from './CreativeVideoPreview.jsx';
 import { COLLECTIONS } from '../lib/constants.js';
 import { imageError, itemSubtitle, itemTitle } from '../lib/storage.js';
 
@@ -10,6 +11,7 @@ export default function CollectionView({
   onAdd,
   onEdit,
   onDelete,
+  onMove,
   onOpen,
 }) {
   return (
@@ -25,7 +27,7 @@ export default function CollectionView({
         <div className={`grid grid-cols-1 ${columns} gap-4`}>
           {items.map((item) => {
             const title = itemTitle(item, collection);
-            const photo = item.photos?.[0];
+            const photo = collection === 'films' ? item.posterUrl || item.photos?.[0] : item.photos?.[0];
             return (
               <article
                 key={item.id}
@@ -41,14 +43,20 @@ export default function CollectionView({
                   }
                 }}
               >
-                {photo && (
+                {collection === 'creativeVideos' && item.videoUrl ? (
+                  <CreativeVideoPreview item={item} />
+                ) : photo ? (
                   <img
                     src={photo}
                     alt={title}
                     className="w-full aspect-[16/9] object-cover bg-obsidian"
                     onError={(event) => imageError(event, title)}
                   />
-                )}
+                ) : collection === 'skills' ? (
+                  <div className="flex aspect-[16/9] items-center justify-center bg-gradient-to-br from-emeraldLux-500/15 to-card">
+                    <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emeraldLux-500/40 bg-obsidian/80 text-3xl text-emeraldLux-400">{item.icon || '◆'}</span>
+                  </div>
+                ) : null}
                 <div className="p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -60,7 +68,7 @@ export default function CollectionView({
                     )}
                   </div>
                   <p className="text-sm text-[#A1A1AA] mt-3 line-clamp-3 whitespace-pre-line">
-                    {item.description || item.notes || item.handle || 'Buka untuk melihat detail.'}
+                    {item.description || item.notes || item.handle || item.level || 'Buka untuk melihat detail.'}
                   </p>
                   {collection === 'wishlists' && (
                     <div className="mt-4 h-1.5 rounded-full bg-line overflow-hidden">
@@ -69,7 +77,13 @@ export default function CollectionView({
                   )}
                   {admin && (
                     <div className="flex gap-2 mt-4" onClick={(event) => event.stopPropagation()}>
-                      <AdminButton onClick={() => onEdit(collection, item)}>{collection === 'achievements' ? 'Edit item' : 'Edit JSON'}</AdminButton>
+                      <AdminButton onClick={() => onEdit(collection, item)}>Edit item</AdminButton>
+                      {collection === 'skills' && (
+                        <>
+                          <AdminButton onClick={() => onMove?.(collection, item, -1)} aria-label={`Pindahkan ${title} ke atas`}>↑</AdminButton>
+                          <AdminButton onClick={() => onMove?.(collection, item, 1)} aria-label={`Pindahkan ${title} ke bawah`}>↓</AdminButton>
+                        </>
+                      )}
                       <AdminButton danger onClick={() => onDelete(collection, item)}>Hapus</AdminButton>
                     </div>
                   )}

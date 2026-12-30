@@ -5,6 +5,7 @@ export const TABS = [
   ['sekolah', 'Pendidikan'],
   ['organisasi', 'Organisasi'],
   ['achievement', 'Pencapaian'],
+  ['skills', 'SKILL'],
   ['wishlist', 'Wishlist'],
   ['ulasan', 'Ulasan'],
 ];
@@ -18,6 +19,7 @@ export const COLLECTIONS = {
   sekolah: { title: 'Pendidikan', label: 'school' },
   organisasi: { title: 'Organisasi', label: 'role' },
   achievements: { title: 'Pencapaian', label: 'title' },
+  skills: { title: 'Skill & Tools', label: 'name' },
   wishlists: { title: 'Wishlist', label: 'name' },
   reviews: { title: 'Ulasan', label: 'name' },
 };

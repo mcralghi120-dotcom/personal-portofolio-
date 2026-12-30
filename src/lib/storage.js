@@ -244,7 +244,7 @@ export function imageError(event, label) {
 }
 
 export function itemTitle(item, collection) {
-  return item.title || item.name || item.role || item.platform || item.school || item.company || COLLECTIONS[collection].title;
+  return item.title || item.name || item.role || item.platform || item.school || item.institution || item.company || COLLECTIONS[collection].title;
 }
 
 export function itemSubtitle(item) {
@@ -254,7 +254,9 @@ export function itemSubtitle(item) {
     item.company,
     item.issuer,
     item.school,
+    item.institution,
     item.category,
+    item.level,
     item.year,
     item.period,
     item.location,
@@ -266,13 +268,14 @@ export function makeNewItem(collection) {
   const base = { id, title: 'Item Baru', description: '', link: '', photos: [] };
   const examples = {
     profileLinks: { id, platform: 'Tautan Baru', handle: '', url: '', icon: 'link' },
-    films: { ...base, role: '', year: '', location: '', videoUrl: '' },
-    creativeVideos: { ...base, client: '', year: '', videoUrl: '', clips: [] },
+    films: { ...base, posterUrl: '', role: '', year: '', location: '', videoUrl: '', autoplay: false, attachments: [] },
+    creativeVideos: { ...base, client: '', year: '', videoUrl: '', autoplay: false, clips: [], attachments: [] },
     news: { ...base, date: '', location: '' },
     works: { ...base, role: '', company: '', type: '', period: '', location: '' },
-    sekolah: { ...base, school: '', degree: '', year: '', location: '' },
+    sekolah: { ...base, institution: '', degree: '', period: '', location: '', activities: '' },
     organisasi: { ...base, role: '', company: '', period: '', location: '' },
     achievements: { ...base, issuer: '', category: '', date: '', credentialId: '' },
+    skills: { id, name: '', category: 'Lainnya', level: 'Menengah', icon: '◆', notes: '' },
     wishlists: { id, name: 'Target Baru', category: '', status: 'Planned', progress: 0, notes: '', photos: [] },
     reviews: { id, name: '', role: '', rating: 5, message: '', date: new Date().toLocaleDateString('id-ID'), hidden: false },
   };
