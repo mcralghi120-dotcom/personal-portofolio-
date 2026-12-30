@@ -1,7 +1,7 @@
 import AdminButton from './AdminButton.jsx';
 import CreativeVideoPreview from './CreativeVideoPreview.jsx';
 import { COLLECTIONS } from '../lib/constants.js';
-import { getMediaAspectRatio, getSafeExternalUrl } from '../lib/media.js';
+import { getMediaAspectRatio, getSafeExternalUrl, getYouTubeThumbnail } from '../lib/media.js';
 import { imageError, itemSubtitle, itemTitle } from '../lib/storage.js';
 
 function profileBadge(item) {
@@ -62,7 +62,9 @@ export default function CollectionView({
             const projectCardWidth = Math.round(projectCardMaxHeight * ratioWidth / ratioHeight);
             const photo = collection === 'skills' || collection === 'profileLinks'
               ? ''
-              : collection === 'films' ? item.posterUrl || item.photos?.[0] : item.photos?.[0];
+              : collection === 'films'
+                ? item.posterUrl || item.photos?.[0] || getYouTubeThumbnail(item.videoUrl)
+                : item.photos?.[0];
             const skillLevel = Math.max(1, Math.min(10, Number(item.level) || 5));
             const skillLabel = skillLevel >= 9 ? 'Expert' : skillLevel >= 7 ? 'Mahir' : skillLevel >= 4 ? 'Menengah' : 'Pemula';
             const safeProfileUrl = getSafeExternalUrl(item.url);

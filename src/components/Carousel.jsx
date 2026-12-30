@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { getEmbedUrl, getMediaAspectRatio, getSafeExternalUrl, isDirectVideoUrl } from '../lib/media.js';
+import { getEmbedUrl, getMediaAspectRatio, getSafeExternalUrl, getYouTubeThumbnail, isDirectVideoUrl } from '../lib/media.js';
 import { imageError } from '../lib/storage.js';
 
 function getSlides(item, collection) {
   const slides = [];
   const photos = Array.isArray(item.photos) ? item.photos : [];
-  const poster = collection === 'films' ? item.posterUrl || photos[0] : '';
+  const poster = collection === 'films' ? item.posterUrl || photos[0] || getYouTubeThumbnail(item.videoUrl) : '';
 
   if (poster) slides.push({ type: 'image', url: poster, label: 'Poster / banner utama' });
   const videoUrls = [

@@ -19,6 +19,27 @@ export function isDirectVideoUrl(value) {
   return Boolean(url && /\.(mp4|webm|ogg|mov)$/i.test(url.pathname));
 }
 
+function getYouTubeVideoId(value) {
+  const url = parseHttpUrl(value);
+  if (!url) return '';
+
+  const host = url.hostname.replace(/^www\./, '');
+  if (host === 'youtu.be') return url.pathname.split('/').filter(Boolean)[0] || '';
+  if (host !== 'youtube.com' && !host.endsWith('.youtube.com')) return '';
+
+  const videoId = url.pathname.startsWith('/embed/')
+    ? url.pathname.split('/')[2]
+    : /^\/(shorts|live)\//.test(url.pathname)
+      ? url.pathname.split('/')[2]
+      : url.searchParams.get('v');
+  return videoId && /^[\w-]+$/.test(videoId) ? videoId : '';
+}
+
+export function getYouTubeThumbnail(value) {
+  const videoId = getYouTubeVideoId(value);
+  return videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : '';
+}
+
 export function getMediaAspectRatio(value, override = 'auto') {
   const ratios = {
     '16:9': '16 / 9',
@@ -44,14 +65,8 @@ export function getEmbedUrl(value, { autoplay = false, muted = true } = {}) {
 
   const host = url.hostname.replace(/^www\./, '');
   if (host === 'youtu.be' || host === 'youtube.com' || host.endsWith('.youtube.com')) {
-    const videoId = host === 'youtu.be'
-      ? url.pathname.split('/').filter(Boolean)[0]
-      : url.pathname.startsWith('/embed/')
-        ? url.pathname.split('/')[2]
-        : /^\/(shorts|live)\//.test(url.pathname)
-          ? url.pathname.split('/')[2]
-          : url.searchParams.get('v');
-    if (!videoId || !/^[\w-]+$/.test(videoId)) return '';
+    const videoId = getYouTubeVideoId(value);
+    if (!videoId) return '';
     const params = new URLSearchParams({
       autoplay: autoplay ? '1' : '0',
       mute: muted ? '1' : '0',
