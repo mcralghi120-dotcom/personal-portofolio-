@@ -7,9 +7,35 @@ function parseHttpUrl(value) {
   }
 }
 
+export function getSafeExternalUrl(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (/^(mailto|tel):/i.test(trimmed)) return trimmed;
+  return parseHttpUrl(trimmed)?.toString() || '';
+}
+
 export function isDirectVideoUrl(value) {
   const url = parseHttpUrl(value);
   return Boolean(url && /\.(mp4|webm|ogg|mov)$/i.test(url.pathname));
+}
+
+export function getMediaAspectRatio(value, override = 'auto') {
+  const ratios = {
+    '16:9': '16 / 9',
+    '9:16': '9 / 16',
+    '4:3': '4 / 3',
+    '1:1': '1 / 1',
+  };
+  if (ratios[override]) return ratios[override];
+
+  const url = parseHttpUrl(value);
+  const host = url?.hostname.replace(/^www\./, '') || '';
+  if ((host === 'tiktok.com' || host.endsWith('.tiktok.com'))
+    || (host === 'instagram.com' && /\/(reel|stories)\//.test(url.pathname))
+    || ((host === 'youtube.com' || host.endsWith('.youtube.com')) && /^\/shorts\//.test(url.pathname))) {
+    return ratios['9:16'];
+  }
+  return ratios['16:9'];
 }
 
 export function getEmbedUrl(value, { autoplay = false, muted = true } = {}) {
@@ -17,26 +43,33 @@ export function getEmbedUrl(value, { autoplay = false, muted = true } = {}) {
   if (!url) return '';
 
   const host = url.hostname.replace(/^www\./, '');
-  if (host === 'youtu.be' || host.endsWith('youtube.com')) {
+  if (host === 'youtu.be' || host === 'youtube.com' || host.endsWith('.youtube.com')) {
     const videoId = host === 'youtu.be'
       ? url.pathname.split('/').filter(Boolean)[0]
       : url.pathname.startsWith('/embed/')
         ? url.pathname.split('/')[2]
-        : url.searchParams.get('v');
+        : /^\/(shorts|live)\//.test(url.pathname)
+          ? url.pathname.split('/')[2]
+          : url.searchParams.get('v');
     if (!videoId || !/^[\w-]+$/.test(videoId)) return '';
     const params = new URLSearchParams({
       autoplay: autoplay ? '1' : '0',
       mute: muted ? '1' : '0',
       playsinline: '1',
+      controls: '1',
       rel: '0',
     });
+    if (autoplay) {
+      params.set('loop', '1');
+      params.set('playlist', videoId);
+    }
     return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
   }
 
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
     const videoId = url.pathname.match(/\/video\/(\d+)/)?.[1];
     return videoId
-      ? `https://www.tiktok.com/player/v1/${videoId}?autoplay=${autoplay ? '1' : '0'}`
+      ? `https://www.tiktok.com/player/v1/${videoId}?autoplay=${autoplay ? '1' : '0'}&muted=${muted ? '1' : '0'}&loop=${autoplay ? '1' : '0'}`
       : '';
   }
 

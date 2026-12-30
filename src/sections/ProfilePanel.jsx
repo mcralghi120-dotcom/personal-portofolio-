@@ -39,7 +39,7 @@ export default function ProfilePanel({
             <div className="text-[11px] text-[#A1A1AA]">Versi terbaru siap diunduh</div>
           </div>
           <div className="flex gap-2">
-            <a href={cvUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-emeraldLux-500 text-obsidian text-xs font-bold">Buka</a>
+            <a href={cvUrl} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-emeraldLux-500 text-obsidian text-xs font-bold">Buka</a>
             {admin && <AdminButton onClick={onEditCv}>Edit CV</AdminButton>}
           </div>
         </div>

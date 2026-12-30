@@ -39,28 +39,26 @@ const textFields = [
 
 const itemFields = {
   profileLinks: [
-    ['platform', 'Nama platform', 'text', true],
+    ['platform', 'Nama Aplikasi / Platform', 'text', true],
     ['handle', 'Nama akun / kontak'],
-    ['url', 'URL', 'url'],
-    ['icon', 'Ikon / badge'],
+    ['url', 'URL tujuan', 'url'],
   ],
   films: [
-    ['title', 'Judul film', 'text', true],
-    ['role', 'Peran'],
+    ['title', 'Judul Video / Film', 'text', true],
+    ['client', 'Klien / Proyek'],
     ['year', 'Tahun'],
+    ['videoUrl', 'URL Link Video', 'url'],
+    ['role', 'Peran'],
     ['location', 'Lokasi'],
-    ['description', 'Deskripsi', 'textarea'],
-    ['videoUrl', 'Tautan video', 'url'],
     ['link', 'Tautan eksternal', 'url'],
-    ['autoplay', 'Autoplay media di detail', 'toggle'],
+    ['aspectRatio', 'Rasio video', 'select', false, ['auto', '16:9', '9:16', '4:3', '1:1']],
   ],
   creativeVideos: [
-    ['title', 'Judul video', 'text', true],
+    ['title', 'Judul Video', 'text', true],
     ['client', 'Klien / proyek'],
     ['year', 'Tahun'],
-    ['description', 'Deskripsi', 'textarea'],
-    ['videoUrl', 'Video utama / preview', 'url'],
-    ['autoplay', 'Autoplay media di detail', 'toggle'],
+    ['videoUrl', 'URL Link Video', 'url'],
+    ['aspectRatio', 'Rasio video', 'select', false, ['auto', '16:9', '9:16', '4:3', '1:1']],
   ],
   news: [
     ['title', 'Judul dokumentasi', 'text', true],
@@ -114,8 +112,6 @@ const itemFields = {
   skills: [
     ['name', 'Nama aplikasi / skill', 'text', true],
     ['category', 'Kategori', 'select', false, ['Editing & Video', 'Design', 'Development', 'Productivity', 'Data & Backend', 'Trading', 'Lainnya']],
-    ['level', 'Level', 'select', false, ['Pemula', 'Menengah', 'Mahir', 'Expert']],
-    ['icon', 'Ikon / badge (emoji atau teks)'],
     ['notes', 'Catatan singkat', 'textarea'],
   ],
   reviews: [
@@ -165,10 +161,21 @@ export default function AdminEditor({ editor, onSave, onClose }) {
       };
     }
     if (Array.isArray(editor.value)) return editor.value.map((item) => (item && typeof item === 'object' ? { ...item } : item));
-    return { ...editor.value };
+    const initial = { ...editor.value };
+    if (editor.type === 'entry' && editor.collection === 'skills' && typeof initial.level === 'string') {
+      const legacy = { Pemula: 2, Menengah: 5, Mahir: 8, Expert: 10 };
+      initial.level = legacy[initial.level] || 5;
+    }
+    return initial;
   });
   const [uploadError, setUploadError] = useState('');
   const [photoDraft, setPhotoDraft] = useState('');
+  const [skillLevel, setSkillLevel] = useState(() => {
+    const level = Number(editor.value?.level);
+    if (Number.isFinite(level) && level > 0) return Math.max(1, Math.min(10, level));
+    const legacy = { Pemula: 2, Menengah: 5, Mahir: 8, Expert: 10 };
+    return legacy[editor.value?.level] || 5;
+  });
 
   const update = (field, nextValue) => {
     setValue((current) => ({ ...current, [field]: nextValue }));
@@ -203,6 +210,11 @@ export default function AdminEditor({ editor, onSave, onClose }) {
     update(field, (value[field] || []).map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)));
   };
   const removeListItem = (field, index) => update(field, (value[field] || []).filter((_, itemIndex) => itemIndex !== index));
+  const setLevel = (next) => {
+    setSkillLevel(next);
+    update('level', next);
+  };
+  const skillLevelLabel = skillLevel >= 9 ? 'Expert' : skillLevel >= 7 ? 'Mahir' : skillLevel >= 4 ? 'Menengah' : 'Pemula';
 
   const renderItemField = ([name, label, type, required, options]) => {
     if (type === 'textarea') return <TextArea key={name} label={label} value={value[name]} required={required} onChange={(next) => update(name, next)} />;
@@ -304,22 +316,6 @@ export default function AdminEditor({ editor, onSave, onClose }) {
     </section>
   );
 
-  const renderClips = () => (
-    <section className="space-y-3 rounded-xl border border-line p-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-white">Video tambahan</h3>
-        <button type="button" onClick={() => update('clips', [...(value.clips || []), { label: '', url: '' }])} className="text-xs text-emeraldLux-400">+ Tambah video</button>
-      </div>
-      {(value.clips || []).map((clip, index) => (
-        <div key={index} className="grid gap-2 rounded-lg bg-obsidian p-3 sm:grid-cols-[1fr_1fr_auto]">
-          <TextField label="Label video" value={clip.label} onChange={(next) => updateListItem('clips', index, { label: next })} />
-          <TextField label="URL video" type="url" value={clip.url} onChange={(next) => updateListItem('clips', index, { url: next })} />
-          <button type="button" onClick={() => removeListItem('clips', index)} className="self-end text-xs text-red-400">Hapus</button>
-        </div>
-      ))}
-    </section>
-  );
-
   const save = (event) => onSave(event, value);
 
   return (
@@ -408,7 +404,38 @@ export default function AdminEditor({ editor, onSave, onClose }) {
 
       {editor.type === 'entry' && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">{(itemFields[editor.collection] || []).map(renderItemField)}</div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(itemFields[editor.collection] || []).map(renderItemField)}
+            {editor.collection === 'skills' && (
+              <label className="block">
+                <span className={labelClass}>Level · {skillLevel}/10 · {skillLevelLabel} {'★'.repeat(Math.max(1, Math.round(skillLevel / 2)))}</span>
+                <input type="range" min="1" max="10" step="1" value={skillLevel} onChange={(event) => setLevel(Number(event.target.value))} className="w-full accent-emerald-400" />
+              </label>
+            )}
+          </div>
+          {['profileLinks', 'skills'].includes(editor.collection) && (
+            <section className="space-y-3 rounded-xl border border-line p-3">
+              <h3 className="text-sm font-bold text-white">Ikon / badge</h3>
+              <TextField label="Emoji atau teks fallback" value={value.icon || ''} onChange={(next) => update('icon', next)} />
+              <div className="flex flex-wrap gap-2" aria-label="Preset ikon">
+                {['◆', '▶', '✦', '↗', '🎬', '🎨', '💻', '✉'].map((preset) => (
+                  <button key={preset} type="button" onClick={() => update('icon', preset)} className={`h-9 min-w-9 rounded-lg border px-2 text-base ${value.icon === preset ? 'border-emeraldLux-500 text-emeraldLux-400' : 'border-line text-white'}`}>
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <label className="block">
+                <span className={labelClass}>Pilih file ikon (gambar maksimal 8 MB)</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(event) => uploadOne(event, (url) => update('iconUrl', url))} className={fileClass} />
+              </label>
+              {value.iconUrl && (
+                <div className="flex items-center gap-3">
+                  <img src={value.iconUrl} alt="Pratinjau ikon" className="h-12 w-12 rounded-lg object-cover" />
+                  <button type="button" onClick={() => update('iconUrl', '')} className="text-xs text-red-400">Hapus file ikon</button>
+                </div>
+              )}
+            </section>
+          )}
           {editor.collection === 'films' && (
             <section className="space-y-3 rounded-xl border border-emeraldLux-500/30 p-3">
               <h3 className="text-sm font-bold text-white">Poster / banner utama · Slide 1</h3>
@@ -417,7 +444,6 @@ export default function AdminEditor({ editor, onSave, onClose }) {
               {(value.posterUrl || value.photos?.[0]) && <img src={value.posterUrl || value.photos[0]} alt="Pratinjau poster film" className="h-36 w-full rounded-lg object-cover" />}
             </section>
           )}
-          {editor.collection === 'creativeVideos' && renderClips()}
           {['films', 'creativeVideos', 'news', 'works', 'sekolah', 'organisasi', 'achievements', 'wishlists'].includes(editor.collection) && renderPhotos()}
           {['films', 'creativeVideos', 'news'].includes(editor.collection) && renderAttachments()}
         </>

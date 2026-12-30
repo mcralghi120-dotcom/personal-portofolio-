@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getEmbedUrl, isDirectVideoUrl } from '../lib/media.js';
+import { getEmbedUrl, getMediaAspectRatio, isDirectVideoUrl } from '../lib/media.js';
 
 export default function CreativeVideoPreview({ item }) {
   const containerRef = useRef(null);
@@ -7,6 +7,7 @@ export default function CreativeVideoPreview({ item }) {
   const [muted, setMuted] = useState(true);
   const [isVisible, setIsVisible] = useState(false);
   const embedUrl = getEmbedUrl(item.videoUrl, { autoplay: true, muted: true });
+  const aspectRatio = getMediaAspectRatio(item.videoUrl, item.aspectRatio);
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -37,7 +38,7 @@ export default function CreativeVideoPreview({ item }) {
 
   if (!item.videoUrl) return null;
   return (
-    <div ref={containerRef} className="relative aspect-video overflow-hidden bg-black">
+    <div ref={containerRef} className="relative overflow-hidden bg-black" style={{ aspectRatio }}>
       {isDirectVideoUrl(item.videoUrl) ? (
         <video
           ref={videoRef}
@@ -47,7 +48,12 @@ export default function CreativeVideoPreview({ item }) {
           playsInline
           autoPlay={isVisible}
           preload="metadata"
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
+          onLoadedMetadata={(event) => {
+            if (!item.aspectRatio || item.aspectRatio === 'auto') {
+              containerRef.current?.style.setProperty('aspect-ratio', `${event.currentTarget.videoWidth} / ${event.currentTarget.videoHeight}`);
+            }
+          }}
           onClick={toggleAudio}
         />
       ) : embedUrl ? (

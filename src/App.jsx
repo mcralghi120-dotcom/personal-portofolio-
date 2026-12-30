@@ -40,7 +40,6 @@ function App() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState('signin');
   const [authBusy, setAuthBusy] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [toast, setToast] = useState(null);
@@ -163,16 +162,8 @@ function App() {
       }
       const email = loginEmail.trim().toLowerCase();
       if (!loaded) throw new Error('Data portofolio masih dimuat. Coba lagi sebentar.');
-      const result = authMode === 'signup'
-        ? await supabase.auth.signUp({ email, password })
-        : await supabase.auth.signInWithPassword({ email, password });
+      const result = await supabase.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;
-      if (authMode === 'signup' && !result.data.session) {
-        setAuthMode('signin');
-        setPassword('');
-        setLoginError('Akun dibuat. Verifikasi email dari Supabase, lalu masuk dengan email dan password tersebut.');
-        return;
-      }
 
       const { data: isAdmin, error: roleError } = await supabase.rpc('is_portfolio_admin');
       if (roleError) throw roleError;
@@ -210,7 +201,6 @@ function App() {
       setAdmin(false);
       notify('Keluar dari Admin Mode');
     } else {
-      setAuthMode('signin');
       setLoginOpen(true);
     }
   };
@@ -427,7 +417,6 @@ function App() {
       <header className="fixed top-0 left-0 right-0 z-40 border-b border-line bg-obsidian/85 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           <a href="#hero" className="flex items-center gap-3 shrink-0">
-            <div className="w-10 h-10 rounded-xl bg-emeraldLux-500/10 border border-emeraldLux-500/30 flex items-center justify-center font-display text-xl text-emeraldLux-400">BA</div>
             <div>
               <div className="font-syne font-bold text-white">@bangAlghi</div>
               <div className="text-[10px] uppercase tracking-[0.2em] text-[#A1A1AA]">experience addict</div>
@@ -440,8 +429,11 @@ function App() {
           </nav>
           <div className="flex items-center gap-2">
             <a href={data.cvUrl} target="_blank" rel="noreferrer" className="hidden sm:inline-flex px-3.5 py-2 rounded-xl bg-card border border-line text-xs font-semibold text-white">Download CV</a>
-            <button type="button" onClick={toggleAdmin} className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-line bg-card text-white">
-              {admin ? 'Admin Aktif · Keluar' : 'Admin Mode'}
+            <button type="button" onClick={toggleAdmin} aria-label={admin ? 'Keluar dari Admin Mode' : 'Login Admin'} title={admin ? 'Keluar Admin' : 'Login Admin'} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-card text-white hover:border-emeraldLux-500 hover:text-emeraldLux-400">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <rect x="4" y="10" width="16" height="11" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+              </svg>
             </button>
           </div>
         </div>
@@ -512,19 +504,12 @@ function App() {
       {loginOpen && (
         <Modal title="Akses Admin" onClose={() => setLoginOpen(false)}>
           <form onSubmit={submitLogin} className="space-y-4">
-            <p className="text-xs text-[#A1A1AA]">
-              {authMode === 'signup'
-                ? 'Buat akun dengan email yang sudah diundang sebagai admin.'
-                : 'Masuk menggunakan akun admin Supabase.'}
-            </p>
+            <p className="text-xs text-[#A1A1AA]">Login khusus pemilik melalui Supabase Auth.</p>
             <input autoFocus type="email" required value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="Email admin" autoComplete="email" className="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-line text-sm text-white" />
-            <input type="password" required minLength="6" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} className="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-line text-sm text-white" />
+            <input type="password" required minLength="6" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" autoComplete="current-password" className="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-line text-sm text-white" />
             {loginError && <p role="alert" className="text-sm text-red-400">{loginError}</p>}
             <button type="submit" disabled={authBusy} className="w-full py-2.5 rounded-xl bg-emeraldLux-500 text-obsidian font-bold text-sm disabled:opacity-60">
-              {authBusy ? 'Memproses...' : authMode === 'signup' ? 'Buat Akun Admin' : 'Masuk Admin Mode'}
-            </button>
-            <button type="button" disabled={authBusy} onClick={() => { setAuthMode(authMode === 'signup' ? 'signin' : 'signup'); setLoginError(''); }} className="w-full text-xs text-emeraldLux-400">
-              {authMode === 'signup' ? 'Sudah punya akun? Masuk' : 'Akun Supabase belum ada? Buat akun'}
+              {authBusy ? 'Memproses...' : 'Masuk Admin Mode'}
             </button>
           </form>
         </Modal>

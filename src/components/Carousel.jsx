@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { getEmbedUrl, isDirectVideoUrl } from '../lib/media.js';
+import { getEmbedUrl, getMediaAspectRatio, getSafeExternalUrl, isDirectVideoUrl } from '../lib/media.js';
 import { imageError } from '../lib/storage.js';
 
 function getSlides(item, collection) {
@@ -38,17 +38,18 @@ function getSlides(item, collection) {
   return slides;
 }
 
-function SlideContent({ slide, autoplay, startUnmuted, title }) {
+function SlideContent({ slide, autoplay, startUnmuted, title, aspectRatio, autoAspect }) {
   const [muted, setMuted] = useState(autoplay && !startUnmuted);
   const videoRef = useRef(null);
   const shouldAutoplay = autoplay || startUnmuted;
   const embedUrl = getEmbedUrl(slide.url, { autoplay: shouldAutoplay, muted: muted });
+  const externalUrl = getSafeExternalUrl(slide.url);
   if (slide.type === 'image') {
     return <img src={slide.url} alt={slide.label} className="w-full max-h-[65vh] object-contain bg-black" onError={(event) => imageError(event, title)} />;
   }
   if (slide.type === 'video' && isDirectVideoUrl(slide.url)) {
     return (
-      <div className="relative">
+      <div className="relative" style={{ aspectRatio }}>
         <video
           key={slide.url}
           ref={videoRef}
@@ -57,7 +58,10 @@ function SlideContent({ slide, autoplay, startUnmuted, title }) {
           playsInline
           autoPlay={shouldAutoplay}
           muted={muted}
-          className="w-full max-h-[65vh] bg-black"
+          className="h-full w-full max-h-[65vh] bg-black object-contain"
+          onLoadedMetadata={(event) => {
+            if (autoAspect) event.currentTarget.parentElement.style.aspectRatio = `${event.currentTarget.videoWidth} / ${event.currentTarget.videoHeight}`;
+          }}
         />
         {shouldAutoplay && (
           <button type="button" onClick={() => {
@@ -82,9 +86,10 @@ function SlideContent({ slide, autoplay, startUnmuted, title }) {
           src={embedUrl}
           allow="autoplay; encrypted-media; picture-in-picture; web-share"
           allowFullScreen
-          className="aspect-video w-full rounded-xl bg-black"
+          className="w-full rounded-xl bg-black"
+          style={{ aspectRatio }}
         />
-        <a href={slide.url} target="_blank" rel="noreferrer" className="text-xs text-emeraldLux-400 underline">
+        <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-emeraldLux-400 underline">
           Buka di platform asal
         </a>
       </div>
@@ -93,9 +98,11 @@ function SlideContent({ slide, autoplay, startUnmuted, title }) {
   return (
     <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-xl bg-obsidian p-6 text-center">
       <span className="text-sm text-[#D4D4D8]">{slide.label}</span>
-      <a href={slide.url} target="_blank" rel="noreferrer" className="rounded-lg bg-emeraldLux-500 px-4 py-2 text-sm font-bold text-obsidian">
-        Buka tautan
-      </a>
+      {externalUrl && (
+        <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-emeraldLux-500 px-4 py-2 text-sm font-bold text-obsidian">
+          Buka tautan
+        </a>
+      )}
     </div>
   );
 }
@@ -105,6 +112,7 @@ export default function Carousel({ item, collection, startUnmuted = false }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStart = useRef(0);
   const activeSlide = slides[activeIndex];
+  const aspectRatio = getMediaAspectRatio(activeSlide?.url, item.aspectRatio);
 
   if (!slides.length) {
     return <div className="rounded-xl border border-line bg-obsidian p-6 text-center text-sm text-[#A1A1AA]">Belum ada lampiran.</div>;
@@ -128,7 +136,15 @@ export default function Carousel({ item, collection, startUnmuted = false }) {
       }}
     >
       <div className="relative overflow-hidden rounded-xl border border-line bg-black">
-        <SlideContent key={activeSlide.url} slide={activeSlide} autoplay={Boolean(item.autoplay)} startUnmuted={startUnmuted} title={item.title || item.name || 'Portofolio'} />
+        <SlideContent
+          key={activeSlide.url}
+          slide={activeSlide}
+          autoplay={item.autoplay ?? ['films', 'creativeVideos'].includes(collection)}
+          startUnmuted={startUnmuted}
+          title={item.title || item.name || 'Portofolio'}
+          aspectRatio={aspectRatio}
+          autoAspect={!item.aspectRatio || item.aspectRatio === 'auto'}
+        />
         {slides.length > 1 && (
           <>
             <button type="button" aria-label="Slide sebelumnya" onClick={() => move(-1)} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/65 px-3 py-2 text-white">‹</button>

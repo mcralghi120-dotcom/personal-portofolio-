@@ -268,14 +268,14 @@ export function makeNewItem(collection) {
   const base = { id, title: 'Item Baru', description: '', link: '', photos: [] };
   const examples = {
     profileLinks: { id, platform: 'Tautan Baru', handle: '', url: '', icon: 'link' },
-    films: { ...base, posterUrl: '', role: '', year: '', location: '', videoUrl: '', autoplay: false, attachments: [] },
-    creativeVideos: { ...base, client: '', year: '', videoUrl: '', autoplay: false, clips: [], attachments: [] },
+    films: { ...base, posterUrl: '', role: '', client: '', year: '', location: '', videoUrl: '', autoplay: true, aspectRatio: 'auto', attachments: [] },
+    creativeVideos: { ...base, client: '', year: '', videoUrl: '', autoplay: true, aspectRatio: 'auto', attachments: [] },
     news: { ...base, date: '', location: '' },
     works: { ...base, role: '', company: '', type: '', period: '', location: '' },
     sekolah: { ...base, institution: '', degree: '', period: '', location: '', activities: '' },
     organisasi: { ...base, role: '', company: '', period: '', location: '' },
     achievements: { ...base, issuer: '', category: '', date: '', credentialId: '' },
-    skills: { id, name: '', category: 'Lainnya', level: 'Menengah', icon: '◆', notes: '' },
+    skills: { id, name: '', category: 'Lainnya', level: 5, icon: '◆', iconUrl: '', notes: '' },
     wishlists: { id, name: 'Target Baru', category: '', status: 'Planned', progress: 0, notes: '', photos: [] },
     reviews: { id, name: '', role: '', rating: 5, message: '', date: new Date().toLocaleDateString('id-ID'), hidden: false },
   };
