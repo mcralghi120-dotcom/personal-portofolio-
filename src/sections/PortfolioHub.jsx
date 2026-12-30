@@ -34,6 +34,29 @@ export default function PortfolioHub({
   const autoHinting = useRef(false);
   const hintStopped = useRef(false);
   const [hasOverflow, setHasOverflow] = useState(false);
+  const [shareStatus, setShareStatus] = useState('');
+
+  const shareTarget = activeTab === 'project' ? projectTab : activeTab;
+  const shareUrl = new URL(window.location.href);
+  shareUrl.hash = shareTarget;
+
+  const copyShareLink = async () => {
+    let timeout;
+    try {
+      await Promise.race([
+        navigator.clipboard.writeText(shareUrl.toString()),
+        new Promise((_, reject) => {
+          timeout = window.setTimeout(() => reject(new Error('Clipboard tidak merespons.')), 1500);
+        }),
+      ]);
+      setShareStatus('Link tersalin');
+    } catch (error) {
+      console.error('Gagal menyalin tautan tab portofolio:', error);
+      setShareStatus('Salin gagal · klik Buka');
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  };
 
   const stopPeekHint = () => {
     hintStopped.current = true;
@@ -56,6 +79,20 @@ export default function PortfolioHub({
     const activeButton = tabButtons.current[activeTab];
     if (activeButton) activeButton.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }, [activeTab]);
+
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    const validTargets = [...TABS.map(([id]) => id), 'film', 'video-kreatif', 'news'];
+    if (validTargets.includes(hash)) {
+      window.requestAnimationFrame(() => {
+        document.getElementById('portfolio-hub')?.scrollIntoView({ block: 'start' });
+      });
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    setShareStatus('');
+  }, [activeTab, projectTab]);
 
   useEffect(() => {
     if (!hasOverflow || hintStopped.current || !tabsRef.current) return undefined;
@@ -167,7 +204,14 @@ export default function PortfolioHub({
           </p>
         </div>
         {activeTab !== 'wishlist' && (
-          <a href="#portfolio-hub" onClick={() => onSelectTab(activeTab)} className="text-xs text-emeraldLux-400">Salin / buka link #{activeTab}</a>
+          <div className="flex items-center gap-3 text-xs">
+            <button type="button" onClick={copyShareLink} className="text-emeraldLux-400 hover:text-white">
+              {shareStatus || `Salin link #${shareTarget}`}
+            </button>
+            <a href={shareUrl.toString()} target="_blank" rel="noopener noreferrer" className="text-emeraldLux-400 hover:text-white">
+              Buka
+            </a>
+          </div>
         )}
       </div>
       <div className={`relative mb-5 ${hasOverflow ? 'tabs-overflow' : ''}`}>
